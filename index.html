@@ -182,6 +182,10 @@ textarea{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:8
 #compass{position:absolute;right:14px;top:14px;width:42px;height:42px;border-radius:50%;background:var(--paper);border:1px solid var(--line);display:grid;place-items:center;pointer-events:none}
 #peekBadge{position:absolute;left:14px;top:14px;background:var(--ink);color:#fff;padding:6px 12px;border-radius:8px;font-weight:500}
 #scBadge{position:absolute;left:14px;top:14px;background:rgba(251,250,247,.92);border:1px solid var(--line);padding:5px 11px;border-radius:8px;font-size:13px}
+#zoomBar{position:absolute;right:14px;top:66px;display:grid;background:var(--paper);border:1px solid var(--line);border-radius:10px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+#zoomBar button{width:42px;height:40px;border:0;background:none;font-size:19px;cursor:pointer;color:var(--ink)}
+#zoomBar button+button{border-top:1px solid var(--line)}
+#zoomBar button:hover{background:var(--paper2)}
 #modeBar{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:var(--acc);color:#fff;border-radius:10px;padding:6px 6px 6px 14px;display:flex;gap:12px;align-items:center;box-shadow:0 6px 18px rgba(0,0,0,.18);max-width:calc(100% - 140px);font-weight:500}
 #modeBar .btn{min-height:30px;border-color:#fff;color:var(--ink)}
 #loading{position:absolute;inset:0;display:grid;place-items:center;background:rgba(230,224,212,.7);font-size:15px}
@@ -190,6 +194,7 @@ textarea{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:8
   <canvas id="c"></canvas>
   <div id="scBadge"></div>
   <div id="peekBadge" class="hidden">正在看：現況（放開回到方案）</div>
+  <div id="zoomBar"><button data-z="in" title="放大（⌘ + 或 Ctrl +）" aria-label="放大">＋</button><button data-z="out" title="縮小（⌘ − 或 Ctrl −）" aria-label="縮小">−</button><button data-z="focus" title="對準選取的東西（F）" aria-label="對準選取">◎</button><button data-z="all" title="看整個街區（⌘ 0 或 Ctrl 0）" aria-label="看整個街區">⤢</button></div>
   <div id="compass"><svg width="30" height="30" viewBox="-15 -15 30 30" id="compassSvg"><path d="M0-12 5 3 0 0-5 3z" fill="#cf4426"/><path d="M0 12 5-3 0 0-5-3z" fill="#bdb4a4"/><text y="-4" x="0" font-size="0"></text></svg></div>
   <div id="modeBar" class="hidden"><span id="modeTxt"></span><button id="modeDone" class="btn">完成</button></div>
   <div id="hint"></div>
@@ -561,7 +566,7 @@ function makeControls() {
   if (controls) controls.dispose();
   controls = new OrbitControls(cam, canvas);
   controls.target.copy(t); controls.enableDamping = true; controls.dampingFactor = 0.14;
-  controls.maxPolarAngle = Math.PI * 0.47; controls.minDistance = 6; controls.maxDistance = 1200;
+  controls.maxPolarAngle = Math.PI * 0.47; controls.minDistance = 3; controls.maxDistance = 1200; controls.zoomToCursor = true;
   if (cam === ortho) { controls.enableRotate = false; controls.screenSpacePanning = true; controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN }; controls.minZoom = 0.15; controls.maxZoom = 12; }
   controls.addEventListener('end', saveViewSoon);
   controls.update();
@@ -981,7 +986,7 @@ function renderHint() {
   else if (sel?.type === 'zone') t = '拖曳區域移動；拖曳紅點改形狀，拖曳白點新增轉角，雙擊紅點刪除';
   else if (sel?.type === 'road') t = '拖曳道路移動；拖曳紅點改路線，拖曳白點加轉折，雙擊紅點刪除';
   else if (sel?.type === 'insp') t = '拖曳圖釘可以換位置';
-  else t = viewMode === '3d' ? '點畫面上的東西就能修改　左鍵拖曳旋轉・右鍵拖曳平移・滾輪縮放' : '點畫面上的東西就能修改　拖曳平移・滾輪縮放';
+  else t = viewMode === '3d' ? '點畫面上的東西就能修改　左鍵拖曳旋轉・右鍵拖曳平移・滾輪或 ⌘＋／⌘－ 縮放' : '點畫面上的東西就能修改　拖曳平移・滾輪或 ⌘＋／⌘－ 縮放';
   el.textContent = t;
 }
 /* ================= 滑鼠／觸控互動 ================= */
@@ -1185,6 +1190,12 @@ addEventListener('keydown', e => {
   const mod = e.ctrlKey || e.metaKey;
   if (mod && e.key.toLowerCase() === 'z' && !inField) { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if (mod && e.key.toLowerCase() === 'y' && !inField) { e.preventDefault(); redo(); return; }
+  if (mod && (e.key === '=' || e.key === '+')) { e.preventDefault(); zoomBy(0.7); return; }
+  if (mod && (e.key === '-' || e.key === '_')) { e.preventDefault(); zoomBy(1.43); return; }
+  if (mod && e.key === '0') { e.preventDefault(); viewAll(); return; }
+  if (!inField && !mod && (e.key === '=' || e.key === '+')) { zoomBy(0.7); return; }
+  if (!inField && !mod && e.key === '-') { zoomBy(1.43); return; }
+  if (!inField && !mod && e.key.toLowerCase() === 'f') { focusSel(); return; }
   if (inField) return;
   if (e.key === 'Escape') { if (mode.type !== 'select') setMode({ type: 'select' }); else select(null); }
   else if (e.key === 'Enter' && mode.type === 'draw') finishDraw();
@@ -1212,6 +1223,38 @@ function duplicateSel() {
   if (sel.type === 'road') { commit(); const r = structuredClone(st.roads.find(q => q.id === sel.id)); r.id = uid('r_'); r.pts = r.pts.map(([x, y]) => [x + 10, y + 10]); st.roads.push(r); rebuildRoads(); select({ type: 'road', id: r.id }); changed(); }
   if (sel.type === 'building') { commit(); const b = structuredClone(st.buildings.find(q => q.id === sel.id)); const o = obb(b.footprint, 0); const dx = o.vx * (o.W + 1), dz = o.vz * (o.W + 1); b.id = uid('b_'); delete b.osmId; b.added = true; b.footprint = b.footprint.map(([x, z]) => [+(x + dx).toFixed(2), +(z + dz).toFixed(2)]); b.photos = (b.photos || []).map(p => ({ ...p, id: uid('ph_'), fromBase: false })); st.buildings.push(b); markSync(b.id, 'add'); rebuildBuilding(b.id); select({ type: 'building', id: b.id, wall: null }); changed(); toast('已複製一棟在旁邊，可以打開「移動與外框」拖到想要的位置'); }
 }
+/* ================= 縮放與對準 ================= */
+function zoomBy(f) {
+  if (!P || !controls) return;
+  if (cam === ortho) { ortho.zoom = clamp(ortho.zoom / f, 0.15, 30); ortho.updateProjectionMatrix(); }
+  else { const t = controls.target, d = cam.position.clone().sub(t), L = clamp(d.length() * f, controls.minDistance, controls.maxDistance); cam.position.copy(t).add(d.setLength(L)); }
+  controls.update(); saveViewSoon();
+}
+function selCenter() {
+  const st = S.state; if (!sel) return null;
+  if (sel.type === 'building') { const b = curB(); if (!b) return null; const [x, z] = centroid(b.footprint); return { x, z, y: b.height / 2, r: Math.max(12, b.height * 1.6, Math.sqrt(Math.abs(polyArea(b.footprint))) * 2.2) }; }
+  if (sel.type === 'prop') { const p = st.props.find(q => q.id === sel.id); return p && { x: p.x, z: p.z, y: 1, r: p.type === 'tree' ? Math.max(10, (p.h ?? 7) * 1.8) : 9 }; }
+  if (sel.type === 'zone') { const z = st.zones.find(q => q.id === sel.id); if (!z) return null; const [x, y] = centroid(z.pts); return { x, z: y, y: 0, r: Math.max(14, Math.sqrt(Math.abs(polyArea(z.pts))) * 1.6) }; }
+  if (sel.type === 'road') { const r = st.roads.find(q => q.id === sel.id); if (!r) return null; const [x, z] = centroid(r.pts); return { x, z, y: 0, r: 30 }; }
+  if (sel.type === 'insp') { const it = P.inspirations.find(q => q.id === sel.id); return it?.pin && { x: it.pin[0], z: it.pin[1], y: 4, r: 18 }; }
+  return null;
+}
+function focusSel() {
+  const c = selCenter(); if (!c) { toast('先點選一個東西，再按「對準」就會拉近到它'); return; }
+  const t = new THREE.Vector3(c.x, c.y, c.z);
+  if (cam === ortho) { const d = t.clone().sub(controls.target); controls.target.add(d); cam.position.add(d); ortho.zoom = clamp(orthoHalf / c.r, 0.15, 30); ortho.updateProjectionMatrix(); }
+  else { const dir = cam.position.clone().sub(controls.target).normalize(); controls.target.copy(t); cam.position.copy(t).add(dir.multiplyScalar(c.r * 1.6)); }
+  controls.update(); saveViewSoon();
+}
+function viewAll() {
+  if (!P) return; const ext = Math.max(P.extent.hw, P.extent.hh);
+  controls.target.set(0, 0, 0);
+  if (cam === ortho) { orthoHalf = ext * 1.1; ortho.zoom = 1; ortho.position.set(0, 800, 0.01); resize(); }
+  else cam.position.set(ext * 1.15, ext * 1.55, ext * 1.75);
+  controls.update(); saveViewSoon();
+}
+$('#zoomBar').onclick = e => { const z = e.target.closest('[data-z]')?.dataset.z; if (z === 'in') zoomBy(0.7); else if (z === 'out') zoomBy(1.43); else if (z === 'focus') focusSel(); else if (z === 'all') viewAll(); };
+
 /* ================= 現況／方案比較 ================= */
 function peek(on) {
   if (!P || S.isBase || peekBase === on) return;
