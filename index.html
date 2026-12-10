@@ -48,6 +48,9 @@ h3{font-size:13px;margin:0 0 8px;color:var(--mute);font-weight:500}
 .badge.warn{background:#fbf0d2;border-color:#ecd48f;color:#7a5a0c}
 .badge.acc{background:var(--acc-soft);border-color:#efc2b4;color:#9a321b}
 input[type=text],input[type=number],select{width:100%;min-height:34px;padding:5px 9px;border:1px solid var(--line);border-radius:8px;background:#fff}
+select{-webkit-appearance:none;appearance:none;padding-right:32px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'%3E%3Cpath d='M3 5l4 4 4-4' fill='none' stroke='%231f1d1a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 9px center/16px 16px;cursor:pointer}
+select:hover{border-color:#b9ae9c}
+.dd{width:16px;height:16px;flex:none;margin-left:2px}
 input[type=color]{width:38px;height:34px;padding:2px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer}
 input[type=range]{width:100%;accent-color:var(--acc)}
 label.f{display:grid;gap:3px;font-size:12px;color:var(--mute)}
@@ -104,7 +107,7 @@ label.rng{display:grid;grid-template-columns:62px 1fr;gap:8px;align-items:center
     </div>
   </div>
   <div class="menu">
-    <button id="exportBtn" class="btn" title="匯出／匯入備份、輸出圖片">檔案 ▾</button>
+    <button id="exportBtn" class="btn" title="匯出／匯入備份、輸出圖片">檔案 <svg class="dd" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 5l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <div id="exportMenu" class="pop hidden">
       <button data-e="backup">匯出完整備份（含照片）</button>
       <button data-e="import">匯入備份檔…</button>
@@ -124,7 +127,7 @@ aside{background:var(--paper);overflow-y:auto;overscroll-behavior:contain}
 #right{border-left:1px solid var(--line)}
 .sec{padding:14px;border-bottom:1px solid var(--line)}
 .sec.fold>h3{display:flex;align-items:center;gap:6px;cursor:pointer;user-select:none;margin-bottom:10px}
-.sec.fold>h3 .chev{margin-left:auto;color:var(--mute);font-size:12px;transition:transform .15s}
+.sec.fold>h3 .chev{margin-left:auto;color:#6b655c;display:flex;transition:transform .15s}.sec.fold>h3 .chev .dd{width:18px;height:18px}.sec.fold>h3:hover .chev{color:var(--ink)}
 .sec.fold.closed>h3{margin-bottom:0}.sec.fold.closed>h3 .chev{transform:rotate(-90deg)}
 .sec.fold.closed>:not(h3){display:none!important}
 .sec.fold .dh{cursor:grab;color:#b3ab9d;font-size:13px;letter-spacing:-3px;padding:2px 4px 2px 0;touch-action:none}
@@ -223,6 +226,11 @@ textarea{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:8
 #zoomBar button:hover{background:var(--paper2)}
 #modeBar{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:var(--acc);color:#fff;border-radius:10px;padding:6px 6px 6px 14px;display:flex;gap:12px;align-items:center;box-shadow:0 6px 18px rgba(0,0,0,.18);max-width:calc(100% - 140px);font-weight:500}
 #modeBar .btn{min-height:30px;border-color:#fff;color:var(--ink)}
+#modeBar>span:first-child{white-space:nowrap}
+#modeBar .seg{flex:none;background:#fff}
+#modeBar .seg button{white-space:nowrap;color:var(--ink);padding:5px 11px}
+#modeBar .seg button.on{background:var(--ink);color:#fff}
+#modeBar .esc{min-width:140px}
 #loading{position:absolute;inset:0;display:grid;place-items:center;background:rgba(230,224,212,.7);font-size:15px}
 </style>
 <section id="stage">
@@ -248,7 +256,10 @@ textarea{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:8
 .layer.sel{border-color:var(--ink)}
 .lh{display:flex;gap:8px;align-items:center;cursor:pointer;font-size:12px}
 .lh img{width:52px;height:38px;object-fit:cover;border-radius:5px;flex:none;background:var(--line)}
-details summary{cursor:pointer;font-size:12px;color:var(--mute);padding:2px 0}
+details summary{cursor:pointer;font-size:12px;color:var(--mute);padding:2px 0;list-style:none;display:flex;align-items:center;gap:4px}
+details summary::-webkit-details-marker{display:none}
+details summary::before{content:'';width:16px;height:16px;flex:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'%3E%3Cpath d='M3 5l4 4 4-4' fill='none' stroke='%231f1d1a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat center/16px 16px;transform:rotate(-90deg);transition:transform .15s;opacity:.75}
+details[open]>summary::before{transform:none}
 details[open]{display:grid;gap:6px}
 .sw{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .sw button{width:28px;height:28px;border-radius:7px;border:1px solid rgba(0,0,0,.15);cursor:pointer;padding:0}
@@ -574,6 +585,12 @@ function wallsOf(b) {
     const rx = nz, rz = -nx; const leftIsA = (dx * rx + dz * rz) > 0;
     out.push({ L: leftIsA ? a : c, R: leftIsA ? c : a, len, n: [nx, nz] });
   }
+  // 天井用的極窄縫：兩道貼在一起、方向相反的牆不畫
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+    const A = out[i], B = out[j]; if (Math.abs(A.len - B.len) > 0.05 || A.n[0] * B.n[0] + A.n[1] * B.n[1] > -0.99) continue;
+    const d1 = Math.min(Math.hypot(A.L[0] - B.R[0], A.L[1] - B.R[1]) + Math.hypot(A.R[0] - B.L[0], A.R[1] - B.L[1]), Math.hypot(A.L[0] - B.L[0], A.L[1] - B.L[1]) + Math.hypot(A.R[0] - B.R[0], A.R[1] - B.R[1]));
+    if (d1 < 0.2) { A.twin = B.twin = true; }
+  }
   return out;
 }
 function makeProj(lat0, lon0) {
@@ -624,9 +641,9 @@ const rowSpUser = {};
 let autoAlign = true;
 const STREET_SET = ['tree', 'planter', 'bench', 'lamp', 'sign'], KIT_SET = ['locker', 'canopy', 'glow'];
 const ROOF_DEF = { type: 'gable', pitch: 30, color: '#9a4f3c', dormer: 0, dside: 'a', rot: 0 };
-const ROOF_PRESET = { gable: { ...ROOF_DEF }, hip: { ...ROOF_DEF, type: 'hip' }, tin: { type: 'tin', cover: 0.7, anchor: 'start', dir: 'v0', low: 2.4, rise: 0.8, color: '#8fa6b0', rot: 0 }, half: { type: 'half', side: 'u1', ratio: 0.5, pitch: 22, eave: 2.4, mode: 'posts', color: '#9a4f3c', rail: true, rot: 0 }, rail: { type: 'rail', style: 'rail', color: '#3d4246' } };
-const ROOF_NAMES = { flat: '平頂', rail: '柵欄', gable: '雙斜屋頂', hip: '四坡屋頂', tin: '鐵皮加蓋', half: '半屋頂＋露台' };
-const TIN_SW = ['#8fa6b0', '#3f6e8c', '#6a8a5a', '#c9c4b8', '#b86b4b', '#4a4a4a'];
+const ROOF_PRESET = { gable: { ...ROOF_DEF }, hip: { ...ROOF_DEF, type: 'hip' }, tin: { type: 'tin', cover: 0.7, anchor: 'start', dir: 'v0', low: 2.4, rise: 0.8, color: '#8fa6b0', rot: 0 }, half: { type: 'half', side: 'u1', ratio: 0.5, pitch: 22, eave: 2.4, mode: 'posts', color: '#9a4f3c', rail: true, rot: 0 }, rail: { type: 'rail', style: 'rail', color: '#3d4246' }, cone: { type: 'cone', rise: 4, color: '#9a4f3c' }, addon: { type: 'addon', side: 'u1', ratio: 0.6, wallH: 2.8, top: 'tin', color: '#2f5f8a', wall: 'metal', wallColor: '#c9c4b8', rail: true, rot: 0 } };
+const ROOF_NAMES = { flat: '平頂', rail: '柵欄', gable: '雙斜屋頂', hip: '四坡屋頂', cone: '圓錐頂', tin: '鐵皮加蓋', addon: '頂樓加蓋', half: '半屋頂＋露台' };
+const TIN_SW = ['#2f5f8a', '#3f7fb0', '#8fa6b0', '#4f7b5a', '#7fa36a', '#a8432f', '#c8743a', '#d9b44a', '#e5e3dc', '#c9c4b8', '#7a7f84', '#4a4a4a'];
 const ROOF_SW = ['#9a4f3c', '#b86b4b', '#5b6f7c', '#3f6e8c', '#6a7d5a', '#4a4a4a', '#c9b79c', '#eeebe4'];
 const ZONES = {
   walk: { label: '步行區', color: '#e3b98f', pat: 'paver' },
@@ -652,6 +669,9 @@ const ICON = {
   glow: '<svg viewBox="0 0 34 30"><rect x="15" y="12" width="4" height="15" fill="#3d4246"/><circle cx="17" cy="10" r="4" fill="#f3d36b"/></svg>',
   kit: '<svg viewBox="0 0 34 30"><path d="M2 8h22l-1.5 2.5H3.5z" fill="#cfc8bb" stroke="#3d4246"/><rect x="5" y="12" width="15" height="14" fill="#4d7f94"/><path d="M5 17h15M5 21.5h15M12.5 12v14" stroke="#fff"/><rect x="27" y="16" width="2.5" height="11" fill="#3d4246"/><circle cx="28.3" cy="14" r="3" fill="#f3d36b"/></svg>',
   roof: '<svg viewBox="0 0 34 30"><path d="M3 15 17 5l14 10z" fill="#9a4f3c"/><rect x="7" y="15" width="20" height="12" fill="#fff" stroke="#1f1d1a"/><rect x="14" y="8.5" width="6" height="5" fill="#fff" stroke="#1f1d1a" stroke-width=".8"/></svg>',
+  cone: '<svg viewBox="0 0 34 30"><path d="M17 3 6 22h22z" fill="#9a4f3c" stroke="#1f1d1a" stroke-width="1.2"/><ellipse cx="17" cy="22" rx="11" ry="3.5" fill="#e8e2d6" stroke="#1f1d1a" stroke-width="1.2"/></svg>',
+  ushape: '<svg viewBox="0 0 34 30"><path d="M5 5h24v20h-8V13h-8v12H5z" fill="#fff" stroke="#1f1d1a" stroke-width="1.3"/></svg>',
+  court: '<svg viewBox="0 0 34 30"><path d="M5 4h24v22H5z" fill="#fff" stroke="#1f1d1a" stroke-width="1.3"/><rect x="12" y="10" width="10" height="10" fill="#9cbc83" stroke="#1f1d1a" stroke-width="1.2"/></svg>',
   house: '<svg viewBox="0 0 34 30"><path d="M6 26V10h16v16z" fill="#fff" stroke="#1f1d1a" stroke-width="1.3"/><path d="M22 10l6-4v16l-6 4" fill="#e8e2d6" stroke="#1f1d1a" stroke-width="1.3"/><path d="M28 3v8M25.5 5.5 28 3l2.5 2.5" stroke="#cf4426" stroke-width="1.6" fill="none"/></svg>',
   road: '<svg viewBox="0 0 34 30"><path d="M4 26 14 4h6l10 22z" fill="#d3cdc1"/><path d="M17 7v4M17 14v4M17 21v4" stroke="#fff" stroke-width="1.6"/></svg>',
   banyan: '<svg viewBox="0 0 34 30"><rect x="15" y="15" width="4" height="13" fill="#6e5a48"/><path d="M10 16v11M24 16v11M13 17v10M21 17v10" stroke="#6e5a48" stroke-width=".8"/><ellipse cx="17" cy="12" rx="15" ry="7" fill="#4d7442"/></svg>',
@@ -852,8 +872,10 @@ function buildBuilding(b) {
   const col = estMode ? '#efd07a' : (b.color || DEFAULT_WALL);
   const gh = Math.min(h, GROUND_H);
   const smat = st => estMode ? wallMat('#efd07a', 'paint') : wallMat(st.color, st.material, st.scale);
-  const ws = wallsOf(b);
+  const ws = wallsOf(b), FI = frontInfo(b, ws);
+  const arc = b.arcade && FI.main >= 0 && h > gh + 0.6 ? FI.main : -1; FI.arc = arc; FI.arcD = arc >= 0 ? arcadeDepth(b, ws[arc]) : 0;
   ws.forEach((w, i) => {
+    if (w.twin) return;
     const [lx, lz] = w.L, [rx, rz] = w.R;
     const quad = (y0, y1, m0) => {
       const geo = new THREE.BufferGeometry();
@@ -863,22 +885,27 @@ function buildBuilding(b) {
       const m = new THREE.Mesh(geo, m0); m.castShadow = m.receiveShadow = true; m.userData = { type: 'building', id: b.id, wall: i }; g.add(m);
     };
     const mat = smat(wallStyle(b, i, 'upper')), gmat = smat(wallStyle(b, i, 'ground'));
-    if (gmat !== mat && h > gh + 0.2) { quad(0, gh, gmat); quad(gh, h, mat); } else quad(0, h, mat);
+    if (i === arc) { quad(gh, h, mat); arcadeOn(g, b, w, i, gh, FI.arcD, gmat, mat); }
+    else if (gmat !== mat && h > gh + 0.2) { quad(0, gh, gmat); quad(gh, h, mat); } else quad(0, h, mat);
     let k = 0;
     for (const p of (b.photos || [])) {
       if (p.wall !== i || p.visible === false) continue;
       const e = IMG.get(p.imgId);
       if (!e) { getImgEntry(p.imgId).then(x => x && rebuildBuilding(b.id)); continue; }
-      g.add(photoMesh(b, w, i, h, p, e, k++));
+      g.add(photoMesh(b, w, i, h, p, e, k++, i === arc ? FI.arcD : 0));
     }
   });
   const shape = new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z)));
   const rg = new THREE.ShapeGeometry(shape); rg.rotateX(-Math.PI / 2); rg.translate(0, h, 0);
   const roof = new THREE.Mesh(rg, stdMat(b.roofColor || DEFAULT_ROOF, { side: THREE.DoubleSide })); roof.castShadow = roof.receiveShadow = true; roof.userData = { type: 'building', id: b.id }; g.add(roof);
   if (b.roof && b.roof.type !== 'flat') g.add(buildRoof(b, h, col));
-  facadeOn(g, b, ws, h, gh);
+  facadeOn(g, b, ws, h, gh, FI);
+  shopOn(g, b, ws, h, gh, FI);
+  shutterOn(g, b, ws, h, gh, FI);
+  styleOn(g, b, ws, h, gh, FI);
   tankOn(g, b, h);
-  const ep = []; pts.forEach((a, i) => { const c = pts[(i + 1) % n]; ep.push(a[0], h, a[1], c[0], h, c[1], a[0], 0, a[1], a[0], h, a[1]); });
+  gardenOn(g, b, h);
+  const ep = []; pts.forEach((a, i) => { const c = pts[(i + 1) % n]; if (ws[i].twin) return; ep.push(a[0], h, a[1], c[0], h, c[1]); if (!ws[(i - 1 + n) % n].twin) ep.push(a[0], 0, a[1], a[0], h, a[1]); });
   const eg = new THREE.BufferGeometry(); eg.setAttribute('position', new THREE.Float32BufferAttribute(ep, 3));
   const lines = new THREE.LineSegments(eg, edgeMat); lines.raycast = () => {}; g.add(lines);
   return g;
@@ -902,7 +929,7 @@ function normFacade(b) {
   const f = b.facade || {}; if (f.win) return f;
   return { none: { win: 'none' }, lines: { win: 'lines' }, windows: { win: 'window' }, balcony: { win: 'window', balcony: true }, grille: { win: 'grille' } }[f.type || 'none'] || { win: 'none' };
 }
-function facadeName(F) { const parts = [WIN_TYPES[F.win || 'none']]; if (F.balcony) parts.push('陽台'); if (F.plants && F.plants !== 'none') parts.push('植物'); if (F.ac) parts.push('冷氣'); if (F.awning) parts.push('雨遮'); if (F.stair) parts.push('外梯'); return parts.join('＋'); }
+function facadeName(F) { const parts = [WIN_TYPES[F.win || 'none']]; if (F.balcony) parts.push('陽台'); if (F.plants && F.plants !== 'none') parts.push('植物'); if (F.ac) parts.push('冷氣'); if (F.awning) parts.push('雨遮'); if (F.stair) parts.push('外梯'); if (F.core) parts.push('對稱樓梯間'); return parts.join('＋'); }
 function randFacade(b, seed) {
   let x = seed >>> 0; for (const ch of b.id) x = Math.imul(x ^ ch.charCodeAt(0), 2654435761) >>> 0;
   const rnd = () => { x = (x + 0x6D2B79F5) >>> 0; let t = Math.imul(x ^ (x >>> 15), 1 | x); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -910,26 +937,31 @@ function randFacade(b, seed) {
   if (b.material === 'glass') return { win: 'lines' };
   const lv = b.levels || 3;
   const win = pick([['window', 30], ['grille', 25], ['bay', 20], ['tall', 8], ['lines', 7]]);
-  return { win, balcony: win !== 'bay' && rnd() < 0.35, plants: pick([['none', 45], ['sill', 25], ['balcony', 15], ['both', 15]]), ac: rnd() < 0.55, awning: win !== 'bay' && rnd() < 0.3, stair: lv >= 3 && lv <= 7 && rnd() < 0.12, stairStyle: rnd() < 0.7 ? 'nyc' : 'spiral', frame: pick([['#ece8e0', 45], ['#a9adb0', 30], ['#3a3a3a', 15], ['#7a5638', 10]]) };
+  return { win, balcony: win !== 'bay' && rnd() < 0.35, plants: pick([['none', 45], ['sill', 25], ['balcony', 15], ['both', 15]]), ac: rnd() < 0.55, awning: win !== 'bay' && rnd() < 0.3, stair: lv >= 3 && lv <= 7 && rnd() < 0.12, core: lv >= 4 && lv <= 12 && rnd() < 0.25, stairStyle: rnd() < 0.7 ? 'nyc' : 'spiral', frame: pick([['#ece8e0', 45], ['#a9adb0', 30], ['#3a3a3a', 15], ['#7a5638', 10]]) };
 }
-function facadeOn(g, b, ws, h, gh) {
+function frontInfo(b, ws) {
+  const outFree = (w, s0, o) => !blockedAt(b, w.L[0] + (w.R[0] - w.L[0]) * s0 / w.len + w.n[0] * o, w.L[1] + (w.R[1] - w.L[1]) * s0 / w.len + w.n[1] * o);
+  const free = ws.map(w => !w.twin && w.len >= 1.6 && outFree(w, w.len / 2, 0.6)), front = new Set();
+  const gap = ws.map((w, i) => { if (!free[i] || w.len < 2.5) return null; const mx = (w.L[0] + w.R[0]) / 2, mz = (w.L[1] + w.R[1]) / 2, g0 = roadGap(mx, mz), g1 = roadGap(mx + w.n[0] * 1.5, mz + w.n[1] * 1.5), g4 = roadGap(mx + w.n[0] * 4, mz + w.n[1] * 4); return { g1, facing: g4 < g0 - 1.5 || g1 <= 0 }; });
+  ws.forEach((w, i) => { const q = gap[i]; if (q && q.g1 < 7 && q.facing) front.add(i); });
+  if (!front.size) { let bi = -1, bl = 0; ws.forEach((w, i) => { if (free[i] && w.len > bl) { bl = w.len; bi = i; } }); if (bi >= 0) front.add(bi); }
+  let main = -1, ms = Infinity; for (const i of front) { const sc = (gap[i]?.g1 ?? 0) - ws[i].len * 0.15; if (sc < ms) { ms = sc; main = i; } }
+  return { outFree, free, front, main };
+}
+function facadeOn(g, b, ws, h, gh, FI = frontInfo(b, ws)) {
   const F = normFacade(b), win = F.win || 'none', plants = F.plants || 'none';
-  if (win === 'none' && !F.balcony && !F.stair && !F.ac && !F.awning && plants === 'none') return;
+  if (win === 'none' && !F.balcony && !F.stair && !F.ac && !F.awning && !F.core && plants === 'none') return;
   const lv = Math.max(1, Math.round(b.levels || h / FLOOR)); if (lv < 2 || h < gh + 1.5) return;
   const fh = (h - gh) / (lv - 1), glassB = b.material === 'glass';
-  const G = { glass: [], frame: [], band: [], slab: [], para: [], rail: [], grille: [], gtop: [], pot: [], leaf: [], ac: [], fan: [], awn: [], stair: [], grate: [] };
+  const G = { glass: [], frame: [], band: [], slab: [], para: [], rail: [], grille: [], gtop: [], pot: [], leaf: [], ac: [], fan: [], awn: [], stair: [], grate: [], core: [], door: [] };
   const up = new THREE.Vector3(0, 1, 0);
-  const outFree = (w, s0, o) => !blockedAt(b, w.L[0] + (w.R[0] - w.L[0]) * s0 / w.len + w.n[0] * o, w.L[1] + (w.R[1] - w.L[1]) * s0 / w.len + w.n[1] * o);
-  const free = ws.map(w => w.len >= 1.6 && outFree(w, w.len / 2, 0.6));
-  const front = new Set();
-  ws.forEach((w, i) => { if (!free[i] || w.len < 2.5) return; const mx = (w.L[0] + w.R[0]) / 2 + w.n[0] * 1.5, mz = (w.L[1] + w.R[1]) / 2 + w.n[1] * 1.5; if (roadGap(mx, mz) < 7) front.add(i); });
-  if (!front.size) { let bi = -1, bl = 0; ws.forEach((w, i) => { if (free[i] && w.len > bl) { bl = w.len; bi = i; } }); if (bi >= 0) front.add(bi); }
+  const { outFree, free, front } = FI, coreW = F.core && FI.main >= 0 && ws[FI.main].len >= 7 ? FI.main : -1, CW = 2.4;
   let stairW = -1;
   const sty = F.stairStyle === 'spiral' ? 'spiral' : 'nyc';
   if (F.stair) {
     const need = sty === 'spiral' ? 2.6 : 3.6, ok = i => free[i] && ws[i].len >= need && outFree(ws[i], 0.8, 1.4) && outFree(ws[i], ws[i].len - 0.8, 1.4);
     let bl = 0; const tryW = cond => ws.forEach((w, i) => { if (stairW < 0 || cond) { if (ok(i) && cond(i) && w.len > bl) { bl = w.len; stairW = i; } } });
-    if (!F.balcony && sty === 'nyc') tryW(i => front.has(i));
+    if (!F.balcony && sty === 'nyc') tryW(i => front.has(i) && i !== coreW && i !== FI.main);
     if (stairW < 0) { bl = 0; tryW(i => !front.has(i)); }
     if (stairW < 0) { bl = 0; tryW(() => true); }
   }
@@ -981,8 +1013,20 @@ function facadeOn(g, b, ws, h, gh) {
     if (bands) for (let k = 1; k < lv; k++) box(G.band, w.len + 0.04, 0.14, 0.08, w.len / 2, gh + (k - 1) * fh, 0.03);
     const photoAll = (b.photos || []).some(p => p.wall === i && p.visible !== false && p.mode !== 'ground');
     if (glassB || photoAll || w.len < 2.2) return;
-    const nW = Math.max(1, Math.floor((w.len - 0.8) / 3)), sp = w.len / nW;
-    const xs = []; for (let j = 0; j < nW; j++) { const s0 = sp * (j + 0.5); if (outFree(w, s0, 0.6)) xs.push(s0); }
+    let nW = Math.max(1, Math.floor((w.len - 0.8) / 3)), sp = w.len / nW;
+    let xs = []; for (let j = 0; j < nW; j++) { const s0 = sp * (j + 0.5); if (outFree(w, s0, 0.6)) xs.push(s0); }
+    if (i === coreW) {
+      // 對稱公寓：中間是樓梯間（凸出的直條、半層高的小窗、一樓大門、頂上樓梯間），左右兩戶窗戶對稱
+      const mid = w.len / 2, side = mid - CW / 2 - 0.35, nS = Math.max(1, Math.floor(side / 2.6)); sp = side / nS + 0.0;
+      xs = []; for (let j = 0; j < nS; j++) { const d0 = CW / 2 + 0.35 + side * (j + 0.5) / nS; xs.push(mid - d0, mid + d0); }
+      sp = Math.min(3, side / nS + 0.4);
+      box(G.core, CW, h + 0.05, 0.3, mid, (h + 0.05) / 2, 0.15);
+      for (let k = 1; k < lv; k++) { const yy = gh + (k - 1) * fh - fh * 0.45; box(G.frame, 0.75, 0.95, 0.04, mid, yy, 0.31); box(G.glass, 0.6, 0.8, 0.04, mid, yy, 0.32); }
+      box(G.door, 1.3, 2.25, 0.05, mid, 1.13, 0.31); box(G.frame, 1.5, 0.1, 0.06, mid, 2.3, 0.31);
+      box(G.slab, CW + 0.5, 0.1, 0.95, mid, 2.65, 0.6); box(G.frame, 0.55, 0.22, 0.03, mid + 0.95, 1.6, 0.32);
+      const rt = (b.roof || {}).type || 'flat', ix = w.L[0] + (w.R[0] - w.L[0]) * 0.5 - w.n[0] * 1.8, iz = w.L[1] + (w.R[1] - w.L[1]) * 0.5 - w.n[1] * 1.8;
+      if ((rt === 'flat' || rt === 'rail') && pip(ix, iz, b.footprint)) { box(G.core, CW, 2.7, 3.2, mid, h + 1.35, -1.45); box(G.slab, CW + 0.3, 0.14, 3.5, mid, h + 2.77, -1.45); box(G.door, 0.9, 2.0, 0.04, mid, h + 1.0, 0.17); }
+    }
     const kindOf = () => (win === 'bay' || win === 'grille' || win === 'tall') && !isFront ? 'window' : win;
     for (let k = 1; k < lv; k++) {
       const y0 = gh + (k - 1) * fh;
@@ -1018,8 +1062,8 @@ function facadeOn(g, b, ws, h, gh) {
           box(G.rail, 0.7, 0.04, 0.34, s0, ya - 0.3, 0.17, ww / 2 + 0.6);
         }
       });
-      if (F.balcony && isFront && w.len >= 3) {
-        const span = w.len - 0.6, mid = w.len / 2;
+      if (F.balcony && isFront && w.len >= 3) for (const [sa, sb] of (i === coreW ? [[0.3, w.len / 2 - CW / 2 - 0.1], [w.len / 2 + CW / 2 + 0.1, w.len - 0.3]] : [[0.3, w.len - 0.3]])) {
+        const span = sb - sa, mid = (sa + sb) / 2; if (span < 1.5) continue;
         box(G.slab, span, 0.14, 1.0, mid, y0 + 0.07, 0.5);
         box(G.para, span, 0.95, 0.08, mid, y0 + 0.6, 0.96);
         box(G.para, 0.08, 0.95, 0.9, mid, y0 + 0.6, 0.5, -span / 2 + 0.04); box(G.para, 0.08, 0.95, 0.9, mid, y0 + 0.6, 0.5, span / 2 - 0.04);
@@ -1033,12 +1077,12 @@ function facadeOn(g, b, ws, h, gh) {
   });
   const wc = new THREE.Color(b.color || DEFAULT_WALL), dk = m => '#' + wc.clone().multiplyScalar(m).getHexString();
   const M = { glass: stdMat('#3f5361', { roughness: 0.25, metalness: 0.3 }), frame: stdMat(F.frame || '#ece8e0'), band: stdMat(dk(0.84)), slab: stdMat('#d6d1c7'), para: stdMat(dk(0.93)), rail: stdMat('#4a4d50'), gtop: stdMat('#8c9398'),
-    grille: stdMat('#4b5156', { map: getGrille(), alphaTest: 0.5, side: THREE.DoubleSide }), pot: stdMat('#9a5b3f'), leaf: stdMat('#5f8a45', { flatShading: true }), ac: stdMat('#e9e9e6'), fan: stdMat('#55595c'), awn: stdMat('#8fa9a3', { roughness: 0.5 }), stair: stdMat('#2e3134', { roughness: 0.6, metalness: 0.3 }), grate: stdMat('#3a3d40', { map: getGrille(), alphaTest: 0.5, side: THREE.DoubleSide }) };
+    grille: stdMat('#4b5156', { map: getGrille(), alphaTest: 0.5, side: THREE.DoubleSide }), pot: stdMat('#9a5b3f'), leaf: stdMat('#5f8a45', { flatShading: true }), ac: stdMat('#e9e9e6'), fan: stdMat('#55595c'), awn: stdMat('#8fa9a3', { roughness: 0.5 }), stair: stdMat('#2e3134', { roughness: 0.6, metalness: 0.3 }), grate: stdMat('#3a3d40', { map: getGrille(), alphaTest: 0.5, side: THREE.DoubleSide }), core: stdMat(dk(0.9)), door: stdMat('#4a4038') };
   for (const [k, arr] of Object.entries(G)) {
     if (!arr.length) continue;
     const m = new THREE.Mesh(mergeGeometries(arr), M[k]); arr.forEach(x => x.dispose());
-    m.castShadow = ['slab', 'para', 'gtop', 'stair', 'ac', 'awn', 'leaf', 'grille'].includes(k); m.receiveShadow = true;
-    if (['slab', 'para', 'rail', 'stair'].includes(k)) m.userData = { type: 'building', id: b.id }; else m.raycast = () => {};
+    m.castShadow = ['slab', 'para', 'gtop', 'stair', 'ac', 'awn', 'leaf', 'grille', 'core'].includes(k); m.receiveShadow = true;
+    if (['slab', 'para', 'rail', 'stair', 'core'].includes(k)) m.userData = { type: 'building', id: b.id }; else m.raycast = () => {};
     g.add(m);
   }
 }
@@ -1118,6 +1162,8 @@ function roofRise(b) {
   const rs = roofRects(b);
   if (r.type === 'tin') return (r.low ?? 2.4) + (r.rise ?? 0.8);
   if (r.type === 'rail') return r.style === 'parapet' ? 1.0 : 1.1;
+  if (r.type === 'cone') return r.rise ?? 4;
+  if (r.type === 'addon') return (r.wallH ?? 2.8) + (r.top === 'flat' ? 0.25 : 0.6);
   if (r.type === 'half') { const R = orient(halfRect(orient(rs[0], 0), r).R, r.rot); return (r.eave ?? 2.4) + R.W / 2 * tanP(r); }
   let m = 0; rs.forEach((R0, i) => { if (partOn(b, i)) m = Math.max(m, orient(R0, r.rot).W / 2 * tanP(r)); }); return m;
 }
@@ -1242,20 +1288,33 @@ function railOnPoly(g, b, h, r, wallCol) {
   if (parapet) { tag(A, wallMat(wallCol, b.material === 'glass' ? 'paint' : b.material, b.texScale || 1)); tag(Bv, stdMat('#d6d1c7')); }
   else tag(A, stdMat(r.color || '#3d4246'));
 }
-/* 水塔：不鏽鋼或藍色塑膠，架在頂樓角落 */
+/* 屋頂上可以放東西的位置（在外框內、避開加蓋或半屋頂蓋住的地方） */
+function inRect(T, x, z, m = 0) { const dx = x - T.cx, dz = z - T.cz, u = dx * T.ux + dz * T.uz, v = dx * T.vx + dz * T.vz; return Math.abs(u) <= T.L / 2 - m && Math.abs(v) <= T.W / 2 - m; }
+function roofCovered(b) { const r = b.roof || {}; if (r.type !== 'half' && r.type !== 'addon') return null; return halfRect(orient(roofRects(b)[0], 0), r).R; }
+function roofFree(b, x, z, rad) {
+  const p = b.footprint, cov = roofCovered(b);
+  for (const [a, c] of [[0, 0], [rad, rad], [-rad, rad], [rad, -rad], [-rad, -rad]]) { if (!pip(x + a, z + c, p)) return false; if (cov && inRect(cov, x + a, z + c, -0.2)) return false; }
+  return true;
+}
+function tankSpots(b) {
+  const o = obb(b.footprint), P = (u, v) => [o.cx + o.ux * u + o.vx * v, o.cz + o.uz * u + o.vz * v], out = [];
+  const us = [o.L / 2 - 1.0, -o.L / 2 + 1.0, 0], vs = [-o.W / 2 + 1.0, o.W / 2 - 1.0, 0];
+  for (const u of us) for (const v of vs) { const [x, z] = P(u, v); if (roofFree(b, x, z, 0.75)) out.push({ x, z, u, v }); }
+  if (!out.length) { const st = 1.2; for (let u = -o.L / 2 + 0.9; u <= o.L / 2 - 0.9; u += st) for (let v = -o.W / 2 + 0.9; v <= o.W / 2 - 0.9; v += st) { const [x, z] = P(u, v); if (roofFree(b, x, z, 0.75)) out.push({ x, z, u, v }); } }
+  return { o, P, spots: out };
+}
+/* 水塔：不鏽鋼或藍色塑膠，自動找屋頂上放得下的位置；可在右欄「換位置」 */
 function tankOn(g, b, h) {
   const T = b.tank; if (!T || !T.n) return;
-  const r = b.roof || { type: 'flat' }, o = obb(b.footprint);
-  if (o.L < 3 || o.W < 2.5) return;
+  const r = b.roof || { type: 'flat' }, { o, P, spots } = tankSpots(b); if (!spots.length) return;
+  const sp = spots[(T.slot | 0) % spots.length];
   let y = h;
   if (r.type === 'tin') y = h + (r.low ?? 2.4) + (r.rise ?? 0.8) * 0.5;
   else if (r.type === 'gable' || r.type === 'hip') y = h + roofRise(b) - 0.2;
   const steel = T.style !== 'blue', legH = r.type === 'gable' || r.type === 'hip' ? 0.3 : 1.2, rad = 0.55, th = 1.3;
-  const P = (u, v) => [o.cx + o.ux * u + o.vx * v, o.cz + o.uz * u + o.vz * v];
-  const parts = { leg: [], body: [], cap: [] };
-  for (let i = 0; i < T.n; i++) {
-    const u = o.L / 2 - 1.0 - i * 1.35, v = -o.W / 2 + 1.0; if (u < -o.L / 2 + 0.8) break;
-    const [x, z] = P(u, v);
+  const parts = { leg: [], body: [], cap: [] }, pos = [[sp.x, sp.z]];
+  if (T.n > 1) { for (const [du, dv] of [[-1.35, 0], [1.35, 0], [0, 1.35], [0, -1.35]]) { const [x, z] = P(sp.u + du, sp.v + dv); if (roofFree(b, x, z, 0.75)) { pos.push([x, z]); break; } } }
+  for (const [x, z] of pos) {
     for (const [a, c] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) { const geo = new THREE.BoxGeometry(0.07, legH, 0.07); geo.translate(x + a, y + legH / 2, z + c); parts.leg.push(geo); }
     const pl = new THREE.BoxGeometry(1.2, 0.07, 1.2); pl.translate(x, y + legH, z); parts.leg.push(pl);
     const cy = new THREE.CylinderGeometry(rad, rad, th, 20); cy.translate(x, y + legH + th / 2 + 0.03, z); parts.body.push(cy);
@@ -1265,9 +1324,99 @@ function tankOn(g, b, h) {
   const M = { leg: stdMat('#5c6166'), body: steel ? stdMat('#d5d9dc', { roughness: 0.35, metalness: 0.6 }) : stdMat('#2f6fb3', { roughness: 0.55 }), cap: steel ? stdMat('#b9bfc3', { roughness: 0.35, metalness: 0.6 }) : stdMat('#2a62a0', { roughness: 0.55 }) };
   for (const [k, arr] of Object.entries(parts)) { if (!arr.length) continue; const m = new THREE.Mesh(mergeGeometries(arr), M[k]); arr.forEach(x => x.dispose()); m.castShadow = m.receiveShadow = true; m.userData = { type: 'building', id: b.id, part: 'roof' }; g.add(m); }
 }
+/* 頂樓植栽：盆栽沿著邊緣、菜園一排排種植箱 */
+function gardenOn(g, b, h) {
+  const kind = b.garden; if (!kind || kind === 'none') return;
+  const r = b.roof || { type: 'flat' }; if (!['flat', 'rail', 'half', 'addon'].includes(r.type)) return;
+  const G = { pot: [], soil: [], leaf: [] }, ws = wallsOf(b);
+  if (kind === 'pots' || kind === 'both') {
+    ws.forEach((w, i) => {
+      const n = Math.floor((w.len - 0.6) / 1.1); for (let j = 0; j < n; j++) {
+        const t = (j + 0.5) / n, x = w.L[0] + (w.R[0] - w.L[0]) * t - w.n[0] * 0.55, z = w.L[1] + (w.R[1] - w.L[1]) * t - w.n[1] * 0.55; if (!roofFree(b, x, z, 0.25)) continue;
+        const sz = 0.7 + ((i * 7 + j * 3) % 5) * 0.12, pot = new THREE.CylinderGeometry(0.22 * sz, 0.17 * sz, 0.4 * sz, 10); pot.translate(x, h + 0.2 * sz, z); G.pot.push(pot);
+        const lf = new THREE.IcosahedronGeometry(0.32 * sz, 0); lf.translate(x, h + 0.55 * sz + ((i + j) % 3) * 0.12, z); G.leaf.push(lf);
+      }
+    });
+  }
+  if (kind === 'veg' || kind === 'both') {
+    const o = obb(b.footprint), P = (u, v) => [o.cx + o.ux * u + o.vx * v, o.cz + o.uz * u + o.vz * v], ang = -Math.atan2(o.uz, o.ux);
+    for (let v = -o.W / 2 + 1.6; v <= o.W / 2 - 1.6; v += 1.8) for (let u = -o.L / 2 + 1.7; u <= o.L / 2 - 1.7; u += 3.0) {
+      const ends = [P(u - 1.1, v), P(u + 1.1, v), P(u, v)]; if (!ends.every(([x, z]) => roofFree(b, x, z, 0.4))) continue;
+      const [x, z] = ends[2], bx = new THREE.BoxGeometry(2.2, 0.4, 0.75); bx.rotateY(ang); bx.translate(x, h + 0.2, z); G.pot.push(bx);
+      const so = new THREE.BoxGeometry(2.1, 0.04, 0.65); so.rotateY(ang); so.translate(x, h + 0.41, z); G.soil.push(so);
+      for (let q = 0; q < 5; q++) { const [lx, lz] = P(u - 0.85 + q * 0.42, v + (q % 2 ? 0.12 : -0.12)), lf = new THREE.IcosahedronGeometry(0.16 + (q % 3) * 0.03, 0); lf.translate(lx, h + 0.55, lz); G.leaf.push(lf); }
+    }
+  }
+  const M = { pot: stdMat('#a0603f'), soil: stdMat('#5a3f2c'), leaf: stdMat('#5f8a45', { flatShading: true }) };
+  for (const [k, arr] of Object.entries(G)) { if (!arr.length) continue; const m = new THREE.Mesh(mergeGeometries(arr), M[k]); arr.forEach(x => x.dispose()); m.castShadow = true; m.receiveShadow = true; m.raycast = () => {}; g.add(m); }
+}
+/* 頂樓加蓋：在一部分屋頂蓋一間有牆、有窗、有門的房間，上面是鐵皮或平頂，其餘留露台 */
+function scaleUV(geo, sx, sy) { const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * sx, uv.getY(i) * sy); return geo; }
+function addonRoof(g, b, R0, h, r, wallCol) {
+  const { R, T } = halfRect(R0, r), H = clamp(r.wallH ?? 2.8, 2.2, 4.5), hl = R.L / 2 - 0.12, hw = R.W / 2 - 0.12;
+  const P = (u, v) => [R.cx + R.ux * u + R.vx * v, R.cz + R.uz * u + R.vz * v], ang = -Math.atan2(R.uz, R.ux);
+  const metal = r.wall !== 'brick', G = { wall: [], frame: [], glass: [], door: [], top: [], trim: [] };
+  const bx = (arr, a, b0, c, u, v, y, rotY = 0, rotX = 0) => { const geo = new THREE.BoxGeometry(a, b0, c); if (metal && arr === G.wall) scaleUV(geo, a, b0); if (arr === G.top) scaleUV(geo, a, c); if (rotX) geo.rotateX(rotX); geo.rotateY(ang + rotY); const [x, z] = P(u, v); geo.translate(x, y, z); arr.push(geo); };
+  const sides = [['v0', 2 * hl, 0, -hw, 0], ['v1', 2 * hl, 0, hw, 0], ['u0', 2 * hw, -hl, 0, Math.PI / 2], ['u1', 2 * hw, hl, 0, Math.PI / 2]];
+  const along = (r.side || 'u1')[0], sg = (r.side || 'u1')[1] === '1' ? 1 : -1, doorSide = along === 'u' ? (sg > 0 ? 'u0' : 'u1') : (sg > 0 ? 'v0' : 'v1');
+  for (const [k, len, u, v, ry] of sides) {
+    bx(G.wall, len + 0.12, H, 0.12, u, v, h + H / 2, ry);
+    const n = Math.max(0, Math.floor((len - 0.8) / 2.6)), out = (k[0] === 'v' ? (k[1] === '1' ? 1 : -1) : (k[1] === '1' ? 1 : -1)) * 0.07;
+    for (let j = 0; j < n; j++) {
+      const t = -len / 2 + (j + 0.5) * len / n, isDoor = k === doorSide && j === Math.floor(n / 2);
+      const uu = k[0] === 'v' ? t : u + out, vv = k[0] === 'v' ? v + out : t;
+      if (isDoor) { bx(G.door, 0.95, 2.1, 0.06, uu, vv, h + 1.05, ry); bx(G.frame, 1.1, 0.08, 0.08, uu, vv, h + 2.14, ry); }
+      else { bx(G.frame, 1.3, 1.1, 0.06, uu, vv, h + 1.55, ry); bx(G.glass, 1.15, 0.95, 0.08, uu, vv, h + 1.55, ry); bx(G.frame, 0.04, 0.95, 0.1, uu, vv, h + 1.55, ry); }
+    }
+    if (n === 0 && k === doorSide && len > 1.2) { const uu = k[0] === 'v' ? 0 : u + out, vv = k[0] === 'v' ? v + out : 0; bx(G.door, 0.95, 2.1, 0.06, uu, vv, h + 1.05, ry); }
+  }
+  if (r.top === 'flat') { bx(G.trim, 2 * hl + 0.5, 0.18, 2 * hw + 0.5, 0, 0, h + H + 0.09); }
+  else { const tilt = 0.12, LL = 2 * hl + 0.6, WW = 2 * hw + 0.6; bx(G.top, LL, 0.06, WW / Math.cos(tilt), 0, 0, h + H + 0.3, 0, tilt); bx(G.trim, LL, 0.12, 0.08, 0, -WW / 2, h + H + 0.3 + Math.tan(tilt) * WW / 2 - 0.02); bx(G.trim, LL, 0.12, 0.08, 0, WW / 2, h + H + 0.3 - Math.tan(tilt) * WW / 2 - 0.02); }
+  const tinT = getTex('tin'), wm = metal ? stdMat(r.wallColor || '#c9c4b8', { map: tinT, roughness: 0.55, metalness: 0.25 }) : wallMat(wallCol, b.material === 'glass' ? 'paint' : b.material, b.texScale || 1);
+  const M = { wall: wm, frame: stdMat('#a9adb0'), glass: stdMat('#3f5361', { roughness: 0.25, metalness: 0.3 }), door: stdMat('#6b5444'), top: stdMat(r.color || '#2f5f8a', { map: tinT, roughness: 0.5, metalness: 0.3, side: THREE.DoubleSide }), trim: stdMat(r.top === 'flat' ? '#d6d1c7' : '#5c6166') };
+  for (const [k, arr] of Object.entries(G)) { if (!arr.length) continue; const m = new THREE.Mesh(mergeGeometries(arr), M[k]); arr.forEach(x => x.dispose()); m.castShadow = m.receiveShadow = true; m.userData = { type: 'building', id: b.id, part: 'roof' }; g.add(m); }
+  if (r.rail !== false) railOnRect(g, b, T, h);
+}
+
+/* 造型建物：ㄇ字型（開口朝最近的道路）、回字型（中間留天井，用一條極窄的縫把內外圈接成一個外框）、圓形 */
+function shapeFootprint(sh, a, b) {
+  const x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), z0 = Math.min(a[1], b[1]), z1 = Math.max(a[1], b[1]), w = x1 - x0, d = z1 - z0, r2 = v => +v.toFixed(2);
+  if (!sh || sh === 'rect') return [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+  if (sh === 'round') { const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, n = 18; return Array.from({ length: n }, (_, i) => { const t = -i / n * Math.PI * 2; return [r2(cx + Math.cos(t) * w / 2), r2(cz + Math.sin(t) * d / 2)]; }); }
+  if (sh === 'u') {
+    const gaps = { s: roadGap((x0 + x1) / 2, z1 + 2), n: roadGap((x0 + x1) / 2, z0 - 2), e: roadGap(x1 + 2, (z0 + z1) / 2), wq: roadGap(x0 - 2, (z0 + z1) / 2) };
+    const dir = Object.entries(gaps).sort((p, q) => p[1] - q[1])[0][0];
+    const tW = clamp(Math.min(w, d) * 0.32, 3, 9);
+    let pts = [[0, 0], [1, 0], [1, 1], [1 - tW / w, 1], [1 - tW / w, tW / d], [tW / w, tW / d], [tW / w, 1], [0, 1]]; // 開口朝 +z（南）
+    if (dir === 'e' || dir === 'wq') { const tx = tW / w, tz = tW / d; pts = [[0, 0], [1, 0], [1, tz], [tx, tz], [tx, 1 - tz], [1, 1 - tz], [1, 1], [0, 1]]; if (dir === 'wq') pts = pts.map(([u, v]) => [1 - u, v]).reverse(); }
+    else if (dir === 'n') pts = pts.map(([u, v]) => [u, 1 - v]).reverse();
+    return pts.map(([u, v]) => [r2(x0 + u * w), r2(z0 + v * d)]);
+  }
+  if (sh === 'court') {
+    // 接縫放在離道路最遠的那一面，臨路立面保持完整
+    const gaps = { s: roadGap((x0 + x1) / 2, z1 + 2), n: roadGap((x0 + x1) / 2, z0 - 2), e: roadGap(x1 + 2, (z0 + z1) / 2), wq: roadGap(x0 - 2, (z0 + z1) / 2) };
+    const dir = Object.entries(gaps).sort((p, q) => q[1] - p[1])[0][0], tu = clamp(Math.min(w, d) * 0.3, 3, 9) / w, tv = clamp(Math.min(w, d) * 0.3, 3, 9) / d, e = 0.01;
+    let pts = [[0, 0], [1, 0], [1, 1], [0.5 + e / w, 1], [0.5 + e / w, 1 - tv], [1 - tu, 1 - tv], [1 - tu, tv], [tu, tv], [tu, 1 - tv], [0.5 - e / w, 1 - tv], [0.5 - e / w, 1], [0, 1]];
+    if (dir === 'n') pts = pts.map(([u, v]) => [u, 1 - v]).reverse();
+    else if (dir === 'e' || dir === 'wq') { const ty = e / d; pts = [[0, 0], [1, 0], [1, 0.5 - ty], [1 - tu, 0.5 - ty], [1 - tu, tv], [tu, tv], [tu, 1 - tv], [1 - tu, 1 - tv], [1 - tu, 0.5 + ty], [1, 0.5 + ty], [1, 1], [0, 1]]; if (dir === 'wq') pts = pts.map(([u, v]) => [1 - u, v]).reverse(); }
+    return pts.map(([u, v]) => [r2(x0 + u * w), r2(z0 + v * d)]);
+  }
+  return null;
+}
+/* 圓錐頂：從外框往中心收成一個尖頂（圓形外框就是圓錐） */
+function coneRoof(g, b, h, r) {
+  const p = b.footprint, [cx, cz] = centroid(p), rise = r.rise ?? 4, pos = [], uv = [];
+  const ex = p.map(([x, z]) => { const dx = x - cx, dz = z - cz, L = Math.hypot(dx, dz) || 1; return [x + dx / L * 0.35, z + dz / L * 0.35]; });
+  for (let i = 0; i < ex.length; i++) { const A = ex[i], B = ex[(i + 1) % ex.length]; pos.push(A[0], h - 0.12, A[1], B[0], h - 0.12, B[1], cx, h + rise, cz); const la = Math.hypot(A[0] - cx, A[1] - cz); uv.push(0, 0, Math.hypot(B[0] - A[0], B[1] - A[1]) / 2, 0, 0, Math.hypot(la, rise) / 2); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, stdMat(r.color || '#9a4f3c', { map: getTex('rooftile'), side: THREE.DoubleSide })); m.castShadow = m.receiveShadow = true; m.userData = { type: 'building', id: b.id, part: 'roof' }; g.add(m);
+  const tip = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), stdMat('#c9a227', { metalness: 0.5, roughness: 0.4 })); tip.position.set(cx, h + rise + 0.1, cz); tip.userData = { type: 'building', id: b.id, part: 'roof' }; g.add(tip);
+}
 function buildRoof(b, h, wallCol) {
   const r = b.roof, g = new THREE.Group(), rs = roofRects(b);
+  if (r.type === 'cone') { coneRoof(g, b, h, r); return g; }
   if (r.type === 'rail') { railOnPoly(g, b, h, r, wallCol); return g; }
+  if (r.type === 'addon') { addonRoof(g, b, orient(rs[0], 0), h, r, wallCol); return g; }
   if (r.type === 'tin') { tinOnRect(g, b, orient(rs[0], r.rot), h, r); return g; }
   if (r.type === 'half') { halfRoof(g, b, orient(rs[0], 0), h, r, wallCol); return g; }
   let main = null;
@@ -1275,8 +1424,8 @@ function buildRoof(b, h, wallCol) {
   if (main) dormersOn(g, b, main.R, h, r, main.info, wallCol);
   return g;
 }
-function photoMesh(b, w, i, h, p, e, k) {
-  const [x0, x1, y0, y1] = layerRect(p, h); const off = 0.035 + k * 0.012; const c = p.crop || { l: 0, r: 0, t: 0, b: 0 };
+function photoMesh(b, w, i, h, p, e, k, ins = 0) {
+  const [x0, x1, y0, y1] = layerRect(p, h); const off = 0.035 + k * 0.012 - (ins && y1 * h <= GROUND_H + 0.05 ? ins : 0); const c = p.crop || { l: 0, r: 0, t: 0, b: 0 };
   const Pt = (u, v) => [w.L[0] + (w.R[0] - w.L[0]) * u + w.n[0] * off, v * h, w.L[1] + (w.R[1] - w.L[1]) * u + w.n[1] * off];
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute([...Pt(x0, y0), ...Pt(x1, y0), ...Pt(x1, y1), ...Pt(x0, y1)], 3));
@@ -1555,7 +1704,7 @@ function updateHelpers() {
   if (mode.type === 'curb' && mode.road && mode.cursor) { const r = st.roads.find(q => q.id === mode.road); if (r) { const pr = roadProject(r, mode.cursor[0], mode.cursor[1]), pts = sidewalkPoly(r, mode.s0, pr.s, mode.side, mode.width); if (pts) helperLine(pts.map(([x, z]) => [x, 0.3, z]), true); } }
   if (mode.type === 'green' && (mode.cand || mode.hover)) { const z = st.zones.find(q => q.id === (mode.cand || mode.hover)); if (z) { helperLine(z.pts.map(([x, y]) => [x, 0.35, y]), true, mode.cand ? accMat : ghostMat); if (mode.cand) z.pts.forEach(q => addHandle(q[0], 0.35, q[1], { owner: 'draw', idx: 0 }, true)); } }
   if (mode.type === 'green' && mode.sub === 'rect' && mode.a && mode.b) { const gr = greenRect(mode.a, mode.b); helperLine(gr.pts.map(([x, z]) => [x, 0.3, z]), true, gr.snapped ? accMat : ghostMat); }
-  if (mode.type === 'box' && mode.a && mode.b) { const [a, b] = [mode.a, mode.b]; helperLine([[a[0], 0.3, a[1]], [b[0], 0.3, a[1]], [b[0], 0.3, b[1]], [a[0], 0.3, b[1]]], true); }
+  if (mode.type === 'box' && mode.a && mode.b) { const [a, b] = [mode.a, mode.b], fp = shapeFootprint(mode.shape, a, b); helperLine((fp || [[a[0], a[1]], [b[0], a[1]], [b[0], b[1]], [a[0], b[1]]]).map(([x, z]) => [x, 0.3, z]), true); }
   if (mode.type === 'road' && mode.a && mode.b) { const [a, b] = [mode.a, mode.b], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, w = (mode.width || 8) / 2, nx = -(b[1] - a[1]) / d * w, nz = (b[0] - a[0]) / d * w; helperLine([[a[0] + nx, 0.3, a[1] + nz], [b[0] + nx, 0.3, b[1] + nz], [b[0] - nx, 0.3, b[1] - nz], [a[0] - nx, 0.3, a[1] - nz]], true); }
 }
 function rebuildAll() { rebuildRoads(); rebuildBuildings(); rebuildZones(); rebuildProps(); rebuildInsp(); updateHelpers(); }
@@ -1626,7 +1775,7 @@ function select(s) {
   updateHelpers(); renderRight(); renderHint();
   if (innerWidth <= 900 && s) $('#right').classList.add('open');
 }
-function palKey(m) { return m.type === 'place' ? 'p:' + m.prop : m.type === 'draw' ? (m.kind === 'zone' ? 'z:' + m.preset : 'b:poly') : m.type === 'box' ? 'b:box' : m.type === 'road' ? 'r:road' : m.type === 'roofbrush' && m.fromPal ? 'b:roof:' + m.roof.type : m.type === 'green' ? 'g:green' : m.type === 'curb' ? 'c:curb' : '-'; }
+function palKey(m) { return m.type === 'place' ? 'p:' + m.prop : m.type === 'draw' ? (m.kind === 'zone' ? 'z:' + m.preset : 'b:poly') : m.type === 'box' ? 'b:box' + (m.shape && m.shape !== 'rect' ? ':' + m.shape : '') : m.type === 'road' ? 'r:road' : m.type === 'roofbrush' && m.fromPal ? 'b:roof:' + m.roof.type : m.type === 'green' ? 'g:green' : m.type === 'curb' ? 'c:curb' : '-'; }
 function setMode(m) {
   mode = m; const k = palKey(m);
   $$('.pal').forEach(b => b.classList.toggle('on', b.dataset.key === k));
@@ -1649,13 +1798,13 @@ function renderModeBar() {
   }
   if (mode.type === 'green') {
     const z = mode.cand && S.state.zones.find(q => q.id === mode.cand);
-    const subs = `<span class="seg" style="background:#fff">${[['pick', '點選區域'], ['rect', '拖出矩形'], ['draw', '手動畫']].map(([k, n]) => `<button data-gsub="${k}" class="${mode.sub === k ? 'on' : ''}" style="color:var(--ink)">${n}</button>`).join('')}</span>`;
-    const msg = z ? `把「${esc(z.label || ZONES[z.kind]?.label)}」轉成綠地？` : mode.msg === 'none' ? '這裡沒有可用的邊界' : mode.sub === 'pick' ? '點一塊廣場、停車區或自己畫的區域' : mode.sub === 'rect' ? '在地面拖出矩形，靠近道路會貼齊' : '';
-    el.innerHTML = `<span>綠地</span>${subs}<span class="esc">${msg}</span>${z ? '<button class="btn" data-gok="1" style="background:#fff;font-weight:700">套用</button><button class="btn" data-gno="1">換一塊</button>' : ''}${mode.msg === 'none' ? '<button class="btn" data-gsub="rect">改用拖出矩形</button>' : ''}<button class="btn" data-done="1">取消</button>`;
+    const subs = `<span class="seg">${[['pick', '點一塊地', '把現有的廣場、停車場或你畫過的區塊變成綠地'], ['rect', '拉方框', '在地面拖出一個長方形綠地'], ['draw', '自己畫', '一點一點畫出任意形狀']].map(([k, n, tt]) => `<button data-gsub="${k}" class="${mode.sub === k ? 'on' : ''}" title="${tt}">${n}</button>`).join('')}</span>`;
+    const msg = z ? `把「${esc(z.label || ZONES[z.kind]?.label)}」變成綠地？` : mode.msg === 'none' ? '這裡沒有現成的區塊' : mode.sub === 'pick' ? '點地上的廣場、停車場或你畫過的區塊' : mode.sub === 'rect' ? '在地面按住拖曳，靠近道路會自動貼齊' : '';
+    el.innerHTML = `<span>綠地</span>${subs}<span class="esc">${msg}</span>${z ? '<button class="btn" data-gok="1" style="background:#fff;font-weight:700">套用</button><button class="btn" data-gno="1">換一塊</button>' : ''}${mode.msg === 'none' ? '<button class="btn" data-gsub="rect">改拉方框</button>' : ''}<button class="btn" data-done="1">取消</button>`;
     return;
   }
   if (mode.type === 'curb') {
-    el.innerHTML = `<span>人行道</span><span class="seg" style="background:#fff"><button class="on" style="color:var(--ink)">沿道路邊緣</button><button data-curbdraw="1" style="color:var(--ink)">手動畫</button></span><span class="esc">${mode.road ? '再點終點（沿同一條路）' : '點道路邊緣的起點'}</span><label>寬 <input type="number" id="curbW" min="1" max="8" step="0.5" value="${mode.width}" style="width:60px;min-height:28px;color:var(--ink)"> m</label><button class="btn" data-done="1">取消</button>`;
+    el.innerHTML = `<span>人行道</span><span class="seg"><button class="on">沿道路邊緣</button><button data-curbdraw="1">自己畫</button></span><span class="esc">${mode.road ? '再點終點（沿同一條路）' : '點道路邊緣的起點'}</span><label>寬 <input type="number" id="curbW" min="1" max="8" step="0.5" value="${mode.width}" style="width:60px;min-height:28px;color:var(--ink)"> m</label><button class="btn" data-done="1">取消</button>`;
     return;
   }
   const canRow = mode.type === 'place' && ROW_TYPES.has(mode.prop.split(':')[0]);
@@ -1682,7 +1831,7 @@ function renderHint() {
   else if (mode.type === 'green') t = mode.sub === 'pick' ? '點一塊區域，確認後轉成綠地' : '在地面拖出矩形；靠近道路時邊緣會貼齊路邊';
   else if (mode.type === 'place') t = mode.prop === 'kit' ? '點一下轉角空地，放下包裹櫃、雨棚和兩盞矮燈（之後可各自調整）' : mode.prop === 'crosswalk' ? '點一下道路，斑馬線會自動對齊路面寬度' : '點一下地面放置；靠近牆或路邊會自動轉向對齊　按住 Shift 可連續放';
   else if (mode.type === 'draw') t = `${mode.kind === 'building' ? '畫出新建物的外框' : '畫出「' + ZONES[mode.preset].label + '」'}：在地面依序點出轉角，點回第一點或按 Enter／雙擊完成　Backspace 退一步${viewMode === '3d' ? '（切到俯視會更好畫）' : ''}`;
-  else if (mode.type === 'box') t = mode.a && mode.b ? `寬 ${fmt(Math.abs(mode.b[0] - mode.a[0]))} m × 深 ${fmt(Math.abs(mode.b[1] - mode.a[1]))} m` : '在地面按住滑鼠拖曳，拉出房子的大小';
+  else if (mode.type === 'box') t = mode.a && mode.b ? `寬 ${fmt(Math.abs(mode.b[0] - mode.a[0]))} m × 深 ${fmt(Math.abs(mode.b[1] - mode.a[1]))} m${mode.shape === 'u' ? '・開口自動朝向最近的道路' : ''}` : { u: '在地面按住拖曳，拉出ㄇ字型建物的範圍（開口會朝向道路）', court: '在地面按住拖曳，拉出回字型建物的範圍，中間自動留天井', round: '在地面按住拖曳，拉出圓錐體的大小' }[mode.shape] || '在地面按住滑鼠拖曳，拉出房子的大小';
   else if (mode.type === 'road') t = mode.a && mode.b ? `長 ${fmt(Math.hypot(mode.b[0] - mode.a[0], mode.b[1] - mode.a[1]))} m` : '在地面按住，從起點拖到終點畫一段路；起點靠近既有道路會自動接上，可以連續畫';
   else if (mode.type === 'row') t = !mode.a ? '在俯視圖點這一列的起點' : !mode.b ? '再點終點；移動滑鼠可以預覽數量和朝向' : '調整間距和朝向，確認後放置（整排可以一次復原）';
   else if (mode.type === 'pin') t = '點一下要釘這則靈感的位置';
@@ -1846,9 +1995,10 @@ function finishMk() {
   }
   if (mode.type === 'box') {
     const w = Math.abs(b[0] - a[0]), d = Math.abs(b[1] - a[1]);
-    if (w < 2 || d < 2) { updateHelpers(); renderHint(); toast('按住滑鼠拖曳，拉出房子的大小（至少 2 公尺）'); return; }
-    commit(); const x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), z0 = Math.min(a[1], b[1]), z1 = Math.max(a[1], b[1]);
-    const nb = { id: uid('b_'), name: '', footprint: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], levels: 3, height: +(3 * FLOOR + 0.5).toFixed(1), heightEstimated: false, heightSrc: 'user', added: true, color: null, material: 'paint', roofColor: null, roof: { type: 'flat' }, photos: [] };
+    const sh = mode.shape || 'rect', minS = { u: 9, court: 11, round: 3 }[sh] || 2;
+    if (w < minS || d < minS) { updateHelpers(); renderHint(); toast(sh === 'rect' ? '按住滑鼠拖曳，拉出房子的大小（至少 2 公尺）' : `這個造型至少要 ${minS} 公尺見方，拖大一點`); return; }
+    commit(); const fp = shapeFootprint(sh, a, b), lv0 = sh === 'round' ? 1 : sh === 'rect' ? 3 : 4;
+    const nb = { id: uid('b_'), name: '', footprint: fp, levels: lv0, height: +(lv0 * FLOOR + 0.5).toFixed(1), heightEstimated: false, heightSrc: 'user', added: true, color: null, material: 'paint', roofColor: null, roof: sh === 'round' ? { type: 'cone', rise: +(Math.min(w, d) * 0.9).toFixed(1), color: '#9a4f3c' } : { type: 'flat' }, photos: [] };
     S.state.buildings.push(nb); markSync(nb.id, 'add'); rebuildBuilding(nb.id); setMode({ type: 'select' }); select({ type: 'building', id: nb.id, wall: null });
     toast('拖曳屋頂上方的黑色菱形可以加減樓層');
   } else {
@@ -2184,7 +2334,7 @@ function renderLeft() {
   updUndo();
 }
 const palBtn = (key, act, attrs, icon, label) => `<button class="pal" data-key="${key}" data-act="${act}" ${attrs}>${icon}<span>${label}</span></button>`;
-$('#palBuild').innerHTML = palBtn('b:box', 'box', '', ICON.house, '拉一棟房子') + palBtn('b:poly', 'drawB', '', ICON.building, '不規則建物') + ['gable', 'hip', 'tin', 'half'].map(k => palBtn('b:roof:' + k, 'roofPal', `data-k="${k}"`, ICON[k], ROOF_NAMES[k])).join('');
+$('#palBuild').innerHTML = palBtn('b:box', 'box', '', ICON.house, '拉一棟房子') + palBtn('b:poly', 'drawB', '', ICON.building, '不規則建物') + palBtn('b:box:u', 'box', 'data-shape="u"', ICON.ushape, 'ㄇ字型') + palBtn('b:box:court', 'box', 'data-shape="court"', ICON.court, '天井（回字型）') + palBtn('b:box:round', 'box', 'data-shape="round"', ICON.cone, '圓錐體') + ['gable', 'hip', 'tin', 'half'].map(k => palBtn('b:roof:' + k, 'roofPal', `data-k="${k}"`, ICON[k], ROOF_NAMES[k])).join('');
 $('#palTree').innerHTML = Object.entries(TREE_SP).map(([k, v]) => palBtn('p:tree:' + k, 'place', `data-p="tree:${k}"`, ICON[k], v.name)).join('') + palBtn('p:planter', 'place', 'data-p="planter"', ICON.planter, '花台') + palBtn('g:green', 'green', '', ICON.green, '綠地');
 $('#palProps').innerHTML = ['bench', 'lamp', 'hilamp', 'signal', 'bollard', 'bikerack', 'sign', 'glow'].map(k => palBtn('p:' + k, 'place', `data-p="${k}"`, ICON[k], PROPS[k].label)).join('') + palBtn('p:kit', 'place', 'data-p="kit"', ICON.kit, '整組取件區') + KIT_SET.filter(k => k !== 'glow').map(k => palBtn('p:' + k, 'place', `data-p="${k}"`, ICON[k], PROPS[k].label)).join('');
 $('#palZones').innerHTML = palBtn('r:road', 'road', '', ICON.road, '畫道路') + palBtn('p:crosswalk', 'place', 'data-p="crosswalk"', ICON.crosswalk, '行人穿越道') + palBtn('p:carslot', 'place', 'data-p="carslot"', ICON.carslot, '汽車格') + palBtn('p:motoslot', 'place', 'data-p="motoslot"', ICON.motoslot, '機車格') + palBtn('c:curb', 'curb', '', ICON.sidewalk, '人行道') + ['walk', 'plaza', 'park'].map(k => palBtn('z:' + k, 'drawZ', `data-z="${k}"`, ICON[k], ZONES[k].label)).join('');
@@ -2205,7 +2355,7 @@ $('#left').addEventListener('click', async e => {
   else if (a === 'curb') { select(null); setMode({ type: 'curb', width: 3 }); }
   else if (a === 'drawZ') { select(null); setMode({ type: 'draw', kind: 'zone', preset: t.dataset.z, pts: [] }); }
   else if (a === 'drawB') { select(null); setMode({ type: 'draw', kind: 'building', pts: [] }); }
-  else if (a === 'box') { select(null); setMode({ type: 'box' }); }
+  else if (a === 'box') { select(null); const sh = t.dataset.shape || 'rect'; setMode(mode.type === 'box' && (mode.shape || 'rect') === sh ? { type: 'select' } : { type: 'box', shape: sh }); }
   else if (a === 'road') { select(null); setMode({ type: 'road', width: 8 }); }
   else if (a === 'roofPal') { const k = t.dataset.k; if (mode.type === 'roofbrush' && mode.fromPal && mode.roof.type === k) return setMode({ type: 'select' }); setMode({ type: 'roofbrush', fromPal: true, count: 0, roof: structuredClone(ROOF_PRESET[k]) }); }
   else if (a === 'inspAdd') inspEditModal(null);
@@ -2312,7 +2462,7 @@ function enhanceSections(R) {
   for (const el of secs) {
     const h = el.firstElementChild, k = secKey(h); el.dataset.sk = k; el.classList.add('fold'); el.classList.toggle('closed', closed.has(k));
     h.insertAdjacentHTML('afterbegin', '<span class="dh" title="拖曳調整順序" aria-label="拖曳調整順序">⋮⋮</span>');
-    h.insertAdjacentHTML('beforeend', '<span class="chev" aria-hidden="true">▾</span>');
+    h.insertAdjacentHTML('beforeend', '<span class="chev" aria-hidden="true"><svg class="dd" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 5l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>');
     h.setAttribute('role', 'button'); h.tabIndex = 0; h.setAttribute('aria-expanded', String(!closed.has(k)));
     const toggle = () => { const c = !el.classList.contains('closed'); el.classList.toggle('closed', c); h.setAttribute('aria-expanded', String(!c)); const set = new Set(lsGet('sr_secClosed', [])); c ? set.add(k) : set.delete(k); lsSet('sr_secClosed', [...set]); };
     h.addEventListener('click', e => { if (e.target.closest('.dh')) return; toggle(); });
@@ -2360,6 +2510,20 @@ function roofHTML(b) {
     <label class="rng">高低差 ${fmt(r.rise ?? 0.8)} m<input type="range" min="0.1" max="2.5" step="0.1" value="${r.rise ?? 0.8}" data-rk="trise"></label>
     <div class="row"><button class="btn" data-act="roofRot">換方向 90°</button></div>
     <div class="tiny">鐵皮顏色</div>${colors(TIN_SW)}`;
+  } else if (t === 'cone') {
+    h += `<p class="tip">從外框往中心收成尖頂；圓形建物就是圓錐，方形會變成金字塔。</p>
+    <label class="rng">尖頂高 ${fmt(r.rise ?? 4)} m<input type="range" min="0.5" max="30" step="0.5" value="${r.rise ?? 4}" data-rk="crise"></label>
+    <div class="tiny">屋頂顏色</div>${colors(ROOF_SW)}`;
+  } else if (t === 'addon') {
+    h += `<p class="tip">台灣常見的頂樓加蓋：在一部分屋頂蓋一間有門窗的房間，其餘留成露台。</p>
+    <div class="tiny">蓋在哪一側</div>${seg('side', [['u0', '一端'], ['u1', '另一端'], ['v0', '前側'], ['v1', '後側']])}
+    <label class="rng">覆蓋 ${Math.round((r.ratio ?? 0.6) * 100)}%<input type="range" min="0.3" max="0.95" step="0.05" value="${r.ratio ?? 0.6}" data-rk="ratio"></label>
+    <label class="rng">牆高 ${fmt(r.wallH ?? 2.8)} m<input type="range" min="2.2" max="4.5" step="0.1" value="${r.wallH ?? 2.8}" data-rk="wallH"></label>
+    <div class="tiny">牆面</div>${seg('wall', [['metal', '鐵皮牆'], ['brick', '跟外牆一樣']])}
+    ${r.wall !== 'brick' ? `<div class="tiny">鐵皮牆顏色</div>${colors(TIN_SW, 'wallColor')}` : ''}
+    <div class="tiny">屋頂</div>${seg('top', [['tin', '斜鐵皮'], ['flat', '平頂']])}
+    ${r.top !== 'flat' ? `<div class="tiny">鐵皮屋頂顏色</div>${colors(TIN_SW)}` : ''}
+    <label class="chk tiny"><input type="checkbox" data-rk="rail" ${r.rail !== false ? 'checked' : ''}> 露台加欄杆</label>`;
   } else if (t === 'half') {
     h += `<p class="tip">在頂樓搭一座有屋頂的半戶外空間，其餘留成露台。</p>
     <div class="tiny">做法</div>${seg('mode', [['posts', '開放式（支撐柱）'], ['walls', '有側牆']])}
@@ -2374,7 +2538,9 @@ function roofHTML(b) {
   if (t === 'rail') h += `<p class="tip">平頂沿著外框加一圈欄杆或矮牆，適合頂樓花園、曬衣場。</p><div class="tiny">樣式</div>${seg('style', [['rail', '鐵欄杆'], ['parapet', '矮牆（女兒牆）']])}${r.style !== 'parapet' ? '<div class="tiny">欄杆顏色</div>' + colors(['#3d4246', '#eeebe4', '#5b6f7c', '#6a7d5a', '#8a5a3c']) : ''}`;
   const tk = b.tank || { n: 0, style: 'steel' };
   h += `<div class="tiny">水塔</div><div class="seg">${[0, 1, 2].map(n => `<button data-act="tank" data-k="n" data-v="${n}" class="${(tk.n | 0) === n ? 'on' : ''}">${n ? n + ' 個' : '不要'}</button>`).join('')}</div>
-  ${tk.n ? `<div class="seg"><button data-act="tank" data-k="style" data-v="steel" class="${tk.style !== 'blue' ? 'on' : ''}">不鏽鋼</button><button data-act="tank" data-k="style" data-v="blue" class="${tk.style === 'blue' ? 'on' : ''}">藍色塑膠</button></div>` : ''}`;
+  ${tk.n ? (() => { const n0 = tankSpots(b).spots.length; return `<div class="row wrap"><div class="seg"><button data-act="tank" data-k="style" data-v="steel" class="${tk.style !== 'blue' ? 'on' : ''}">不鏽鋼</button><button data-act="tank" data-k="style" data-v="blue" class="${tk.style === 'blue' ? 'on' : ''}">藍色塑膠</button></div>${n0 > 1 ? `<button class="btn" data-act="tankMove">換位置（${((tk.slot | 0) % n0) + 1}／${n0}）</button>` : ''}</div>${n0 ? '' : '<p class="tip">這棟屋頂太小或形狀太窄，放不下水塔。</p>'}`; })() : ''}
+  <div class="tiny">頂樓植栽</div><div class="seg">${[['none', '不要'], ['pots', '盆栽'], ['veg', '菜園'], ['both', '都要']].map(([k, n]) => `<button data-act="garden" data-v="${k}" class="${(b.garden || 'none') === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+  ${b.garden && b.garden !== 'none' && !['flat', 'rail', 'half', 'addon'].includes(t) ? '<p class="tip">斜屋頂和鐵皮加蓋上不放植栽，換成平頂、柵欄、頂樓加蓋或半屋頂就會出現。</p>' : ''}`;
   if (t !== 'flat') h += `<button class="btn" data-act="roofBrush">把這個屋頂套用到其他樓…</button>`;
   else h += `<div class="row"><span class="tiny">平頂顏色</span><input type="color" data-bk="roofColor" value="${b.roofColor || DEFAULT_ROOF}"></div>`;
   h += `<p class="tip" style="margin:0">換屋頂不會動到外牆顏色和店面照片。</p>`;
@@ -2388,11 +2554,225 @@ function facadeHTML(b) {
     <div class="tiny">窗型</div>${seg('win', WIN_TYPES, F.win || 'none')}
     <div class="tiny">陽台</div>${seg('balcony', { false: '無', true: '臨路每層陽台' }, !!F.balcony)}
     <div class="tiny">植物</div>${seg('plants', PLANT_OPTS, F.plants || 'none')}
-    <div class="tiny">其他</div><div class="row wrap">${chk('ac', '冷氣室外機')}${chk('awning', '雨遮')}${chk('stair', '外掛樓梯')}</div>
+    <div class="tiny">其他</div><div class="row wrap">${chk('ac', '冷氣室外機')}${chk('awning', '雨遮')}${chk('stair', '外掛樓梯')}${chk('core', '對稱公寓（中央樓梯間）')}</div>
     ${F.stair ? `<div class="tiny">樓梯樣式</div>${seg('stairStyle', { nyc: '紐約防火梯', spiral: '旋轉鐵梯' }, F.stairStyle === 'spiral' ? 'spiral' : 'nyc')}` : ''}
     <div class="tiny">窗框顏色</div><div class="sw">${FRAME_SW.map(([c, n]) => `<button data-act="fset" data-k="frame" data-v="${c}" class="${(F.frame || '#ece8e0') === c ? 'on' : ''}" style="background:${c}" title="${n}" aria-label="${n}"></button>`).join('')}</div>
     <p class="tip" style="margin:0">一樓留給店面，二樓以上每層一排窗。凸窗、鐵窗、落地窗和陽台加在面向道路的那面，其他面用一般窗；貼著隔壁的牆不開窗。外掛樓梯會找一面旁邊沒有房子的牆（防火梯約 3.6 公尺、旋轉梯約 2.6 公尺以上），沒有陽台時防火梯會優先放在臨路面。</p>
     <div class="row wrap"><button class="btn" data-act="facadeAll">整個方案都套用這組</button><button class="btn" data-act="facadeRand">整個方案隨機搭配（每棟不同）</button></div>
+  </div>`;
+}
+
+/* ---------- 騎樓與店面 ---------- */
+function arcadeDepth(b, w) { let d = 3.0; const mx = (w.L[0] + w.R[0]) / 2, mz = (w.L[1] + w.R[1]) / 2; while (d > 1.2 && !pip(mx - w.n[0] * (d + 1.5), mz - w.n[1] * (d + 1.5), b.footprint)) d -= 0.3; return d; }
+function arcadeOn(g, b, w, i, gh, D, gmat, mat) {
+  const [lx, lz] = w.L, [rx, rz] = w.R, [nx, nz] = w.n, ux = (rx - lx) / w.len, uz = (rz - lz) / w.len;
+  const quad = (pts, nrm, m0, ud) => { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pts.flat(), 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(Array(4).fill(nrm).flat(), 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); geo.setIndex([0, 1, 2, 0, 2, 3]); const m = new THREE.Mesh(geo, m0); m.receiveShadow = true; m.castShadow = true; m.userData = ud || { type: 'building', id: b.id }; g.add(m); return m; };
+  const iL = [lx - nx * D, lz - nz * D], iR = [rx - nx * D, rz - nz * D];
+  const inner = quad([[iL[0], 0, iL[1]], [iR[0], 0, iR[1]], [iR[0], gh, iR[1]], [iL[0], gh, iL[1]]], [nx, 0, nz], gmat, { type: 'building', id: b.id, wall: i });
+  inner.geometry.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, w.len, 0, w.len, gh, 0, gh], 2));
+  quad([[lx, 0, lz], [iL[0], 0, iL[1]], [iL[0], gh, iL[1]], [lx, gh, lz]], [ux, 0, uz], gmat);
+  quad([[iR[0], 0, iR[1]], [rx, 0, rz], [rx, gh, rz], [iR[0], gh, iR[1]]], [-ux, 0, -uz], gmat);
+  quad([[lx, gh - 0.02, lz], [rx, gh - 0.02, rz], [iR[0], gh - 0.02, iR[1]], [iL[0], gh - 0.02, iL[1]]], [0, -1, 0], stdMat('#ece7dd', { side: THREE.DoubleSide }));
+  quad([[iL[0], 0.03, iL[1]], [iR[0], 0.03, iR[1]], [rx, 0.03, rz], [lx, 0.03, lz]], [0, 1, 0], stdMat('#d3cab9'));
+  const cols = [], n = Math.max(1, Math.round(w.len / 3.6));
+  for (let j = 0; j <= n; j++) { const s0 = clamp(j * w.len / n, 0.25, w.len - 0.25), geo = new THREE.BoxGeometry(0.45, gh, 0.45); geo.rotateY(-Math.atan2(uz, ux)); geo.translate(lx + ux * s0 - nx * 0.25, gh / 2, lz + uz * s0 - nz * 0.25); cols.push(geo); }
+  const bm = new THREE.BoxGeometry(w.len, 0.4, 0.32); bm.rotateY(-Math.atan2(uz, ux)); bm.translate((lx + rx) / 2 - nx * 0.16, gh - 0.2, (lz + rz) / 2 - nz * 0.16); cols.push(bm);
+  const cm = new THREE.Mesh(mergeGeometries(cols), mat); cols.forEach(x => x.dispose()); cm.castShadow = cm.receiveShadow = true; cm.userData = { type: 'building', id: b.id }; g.add(cm);
+}
+const SHOP_TYPES = {
+  none: { label: '無' },
+  conv: { label: '便利商店', name: '便利商店', bg: '#ffffff', fg: '#1f6f43', front: 'glass', sign: 'h' },
+  market: { label: '超市', name: '生鮮超市', bg: '#c0392b', fg: '#ffffff', front: 'glass', sign: 'h' },
+  breakfast: { label: '早餐店', name: '巷口早餐', bg: '#f6d34a', fg: '#a0271d', front: 'open', sign: 'h' },
+  drink: { label: '手搖飲', name: '茶飲', bg: '#2d2d2d', fg: '#f2c14e', front: 'open', sign: 'hv' },
+  pharmacy: { label: '藥局', name: '健康藥局', bg: '#ffffff', fg: '#1d8a4a', front: 'glass', sign: 'hv' },
+  cafe: { label: '咖啡廳', name: '咖啡', bg: '#3b2a20', fg: '#f3e6d0', front: 'glass', sign: 'h' },
+  noodle: { label: '麵店', name: '麵館', bg: '#b8322a', fg: '#ffffff', front: 'open', sign: 'hv' },
+  clinic: { label: '診所', name: '家庭診所', bg: '#1f5f8a', fg: '#ffffff', front: 'glass', sign: 'v' },
+  custom: { label: '自訂', name: '店名', bg: '#f4f1ea', fg: '#1f1d1a', front: 'shutter', sign: 'h' },
+};
+function shopSignTex(text, bg, fg, wM, hM, vertical) {
+  const ppm = 160, W = Math.min(2048, Math.max(64, Math.round(wM * ppm))), H = Math.min(2048, Math.max(64, Math.round(hM * ppm)));
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+  x.fillStyle = bg; x.fillRect(0, 0, W, H); x.fillStyle = fg; x.textAlign = 'center'; x.textBaseline = 'middle';
+  const chars = [...(text || '')].slice(0, 16);
+  if (vertical) { const fs = Math.min(W * 0.72, (H * 0.9) / Math.max(1, chars.length)); x.font = `700 ${fs}px "Noto Sans TC", sans-serif`; chars.forEach((ch, i) => x.fillText(ch, W / 2, H / 2 + (i - (chars.length - 1) / 2) * fs * 1.02)); }
+  else { let fs = H * 0.62; x.font = `700 ${fs}px "Noto Sans TC", sans-serif`; const tw = x.measureText(text || '').width; if (tw > W * 0.9) { fs *= W * 0.9 / tw; x.font = `700 ${fs}px "Noto Sans TC", sans-serif`; } x.fillText(text || '', W / 2, H / 2 + fs * 0.04); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+function shopOn(g, b, ws, h, gh, FI) {
+  const S0 = b.shop; if (!S0 || !S0.type || S0.type === 'none' || FI.main < 0) return;
+  const D0 = SHOP_TYPES[S0.type] || SHOP_TYPES.custom, sh = { ...D0, ...S0 }, i = FI.main, w = ws[i];
+  const [lx, lz] = w.L, ux = (w.R[0] - lx) / w.len, uz = (w.R[1] - lz) / w.len, [nx, nz] = w.n, up = new THREE.Vector3(0, 1, 0);
+  const nv = new THREE.Vector3(nx, 0, nz), xa = new THREE.Vector3().crossVectors(up, nv).normalize(), basis = new THREE.Matrix4().makeBasis(xa, up, nv);
+  const put = (geo, s0, y, o, dx = 0) => { geo.translate(dx, 0, 0); geo.applyMatrix4(basis.clone().setPosition(lx + ux * s0 + nx * o, y, lz + uz * s0 + nz * o)); return geo; };
+  const G = { glass: [], frame: [], dark: [], shut: [], counter: [], body: [] };
+  const box = (k, a, b0, c, s0, y, o, dx = 0) => G[k].push(put(new THREE.BoxGeometry(a, b0, c), s0, y, o, dx));
+  const o0 = FI.arc === i ? -FI.arcD : 0, L = w.len - 0.6, mid = w.len / 2, fh = gh - 1.0;
+  const photoGround = (b.photos || []).some(p => p.wall === i && p.visible !== false && (p.mode === 'ground' || p.mode === 'full'));
+  if (!photoGround && L > 1 && !(b.shutter && b.shutter.state === 'closed' && (b.shutter.style || 'slat') !== 'fold')) {
+    if (sh.front === 'glass') { box('glass', L, fh, 0.05, mid, fh / 2 + 0.05, o0 + 0.04); const n = Math.max(1, Math.round(L / 1.2)); for (let j = 0; j <= n; j++) box('frame', 0.07, fh, 0.08, mid, fh / 2 + 0.05, o0 + 0.06, -L / 2 + j * L / n); box('frame', L, 0.08, 0.08, mid, fh + 0.05, o0 + 0.06); box('frame', L, 0.08, 0.08, mid, 0.05, o0 + 0.06); }
+    else if (sh.front === 'shutter') { box('shut', L, fh * 0.55, 0.08, mid, fh - fh * 0.275 + 0.05, o0 + 0.05); box('dark', L, fh * 0.45, 0.03, mid, fh * 0.225 + 0.05, o0 + 0.02); box('frame', L + 0.1, 0.18, 0.2, mid, fh + 0.1, o0 + 0.1); }
+    else { box('dark', L, fh, 0.03, mid, fh / 2 + 0.05, o0 + 0.02); box('counter', Math.min(L, 2.6), 1.0, 0.55, mid, 0.5, o0 + 0.3); box('frame', L + 0.1, 0.12, 0.12, mid, fh + 0.1, o0 + 0.08); }
+  }
+  const mats = { glass: stdMat('#dfe9ea', { emissive: new THREE.Color('#fff1d0'), emissiveIntensity: 0.35, roughness: 0.2 }), frame: stdMat('#8f969b'), dark: stdMat('#3a332c'), shut: stdMat('#b9bcbe', { map: getTex('tin') }), counter: stdMat(sh.bg) };
+  for (const [k, arr] of Object.entries(G)) { if (!arr.length || !mats[k]) continue; const m = new THREE.Mesh(mergeGeometries(arr), mats[k]); arr.forEach(x => x.dispose()); m.castShadow = m.receiveShadow = true; m.userData = { type: 'building', id: b.id }; g.add(m); }
+  const sign = (wM, hM, vertical, s0, y, o, side, dx = 0) => {
+    const tex = shopSignTex(sh.name, sh.bg, sh.fg, wM, hM, vertical), mat = new THREE.MeshStandardMaterial({ map: tex, emissive: new THREE.Color('#ffffff'), emissiveMap: tex, emissiveIntensity: 0.28, roughness: 0.6 }); mat.userData.ownTex = true;
+    const pl = new THREE.PlaneGeometry(wM, hM); if (side) pl.rotateY(side); put(pl, s0, y, o, dx);
+    const m = new THREE.Mesh(pl, mat); m.userData = { type: 'building', id: b.id, ownMat: true }; g.add(m);
+  };
+  const body = (a, b0, c, s0, y, o, dx = 0) => { const m = new THREE.Mesh(put(new THREE.BoxGeometry(a, b0, c), s0, y, o, dx), stdMat(sh.bg)); m.castShadow = true; m.userData = { type: 'building', id: b.id }; g.add(m); };
+  const sg = sh.sign || 'h';
+  const coreOn = normFacade(b).core && w.len >= 7, side = (w.len - 2.4) / 2 - 0.4;
+  if (sg === 'h' || sg === 'hv') { const sw = coreOn ? side : Math.min(w.len - 0.3, 12), sm = coreOn ? w.len - 0.2 - side / 2 : mid, sy = FI.arc === i ? gh - 0.38 : gh - 0.5, shh = FI.arc === i ? 0.66 : 0.85; body(sw, shh, 0.16, sm, sy, 0.08); sign(sw - 0.06, shh - 0.06, false, sm, sy, 0.17); }
+  if ((sg === 'v' || sg === 'hv') && h > gh + 2.2) {
+    const Hs = clamp(h - gh - 1.0, 1.6, 7), sy = gh + 0.6 + Hs / 2, s0 = Math.min(w.len - 0.5, w.len * 0.9);
+    body(0.14, Hs, 0.95, s0, sy, 0.62); sign(0.92, Hs - 0.06, true, s0, sy, 0.62, Math.PI / 2, 0.075); sign(0.92, Hs - 0.06, true, s0, sy, 0.62, -Math.PI / 2, -0.075);
+    for (const yy of [sy - Hs / 2 + 0.3, sy + Hs / 2 - 0.3]) body(0.05, 0.05, 0.3, s0, yy, 0.07);
+  }
+}
+
+/* 鐵捲門：橫條、透孔、伸縮門、彩繪；全關、半開、捲起 */
+const SHUT_SW = ['#b9bcbe', '#8a9096', '#e8e6e1', '#3f6e8c', '#4f7b5a', '#a8432f', '#c8743a', '#d9b44a', '#4a4a4a'];
+const shutTexCache = {};
+function shutTex(style) {
+  if (shutTexCache[style]) return shutTexCache[style];
+  const c = document.createElement('canvas'); c.width = 256; c.height = 256; const x = c.getContext('2d');
+  if (style === 'fold') {
+    x.clearRect(0, 0, 256, 256); x.strokeStyle = '#fff'; x.lineWidth = 7;
+    for (let i = 0; i <= 256; i += 32) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, 256); x.stroke(); }
+    x.lineWidth = 4; for (let i = -256; i <= 256; i += 64) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i + 256, 256); x.stroke(); x.beginPath(); x.moveTo(i + 256, 0); x.lineTo(i, 256); x.stroke(); }
+    x.fillStyle = '#fff'; x.fillRect(0, 0, 256, 8); x.fillRect(0, 248, 256, 8);
+  } else {
+    x.fillStyle = '#ffffff'; x.fillRect(0, 0, 256, 256);
+    for (let y = 0; y < 256; y += 16) { x.fillStyle = 'rgba(0,0,0,.28)'; x.fillRect(0, y, 256, 2); x.fillStyle = 'rgba(255,255,255,.6)'; x.fillRect(0, y + 2, 256, 2); x.fillStyle = 'rgba(0,0,0,.08)'; x.fillRect(0, y + 10, 256, 4); }
+    if (style === 'perf') { x.fillStyle = 'rgba(30,30,30,.7)'; for (let y = 6; y < 256; y += 16) for (let i = 4; i < 256; i += 10) x.fillRect(i, y, 5, 3); }
+    if (style === 'paint') {
+      const cols = ['#e8573f', '#f2b134', '#3fa7d6', '#59c3a0', '#8e6cc7', '#f07f9c'];
+      x.globalAlpha = 0.85; for (let i = 0; i < 9; i++) { x.fillStyle = cols[i % cols.length]; x.beginPath(); x.arc(20 + i * 29 % 240, 40 + (i * 71) % 190, 22 + (i % 3) * 14, 0, Math.PI * 2); x.fill(); }
+      x.globalAlpha = 0.9; x.fillStyle = '#ffffff'; x.font = '700 46px "Noto Sans TC", sans-serif'; x.fillText('★', 170, 210); x.globalAlpha = 1;
+      for (let y = 0; y < 256; y += 16) { x.fillStyle = 'rgba(0,0,0,.18)'; x.fillRect(0, y, 256, 2); }
+    }
+  }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; shutTexCache[style] = t; return t;
+}
+function shutterOn(g, b, ws, h, gh, FI) {
+  const T = b.shutter; if (!T || !T.state || T.state === 'none' || FI.main < 0) return;
+  const i = FI.main, w = ws[i], [lx, lz] = w.L, ux = (w.R[0] - lx) / w.len, uz = (w.R[1] - lz) / w.len, [nx, nz] = w.n, up = new THREE.Vector3(0, 1, 0);
+  const nv = new THREE.Vector3(nx, 0, nz), xa = new THREE.Vector3().crossVectors(up, nv).normalize(), basis = new THREE.Matrix4().makeBasis(xa, up, nv);
+  const put = (geo, s0, y, o, dx = 0) => { geo.translate(dx, 0, 0); geo.applyMatrix4(basis.clone().setPosition(lx + ux * s0 + nx * o, y, lz + uz * s0 + nz * o)); return geo; };
+  const o0 = FI.arc === i ? -FI.arcD : 0, L = w.len - 0.6, top = gh - 0.6, n = Math.max(1, Math.round(L / 4.5)), bw = (L - (n - 1) * 0.3) / n, style = T.style || 'slat';
+  const G = { sh: [], house: [], pil: [], dark: [] };
+  for (let j = 0; j < n; j++) {
+    const sc = 0.3 + bw / 2 + j * (bw + 0.3);
+    G.house.push(put(new THREE.BoxGeometry(bw + 0.1, 0.45, 0.38), sc, top + 0.22, o0 + 0.19));
+    const hh = T.state === 'closed' ? top : T.state === 'half' ? top * 0.5 : 0;
+    if (style === 'fold') {
+      G.dark.push(put(new THREE.PlaneGeometry(bw, top), sc, top / 2, o0 + 0.02));
+      if (T.state === 'open') { for (const dx of [-bw / 2 + 0.15, bw / 2 - 0.15]) G.sh.push(scaleUV(put(new THREE.BoxGeometry(0.3, top, 0.12), sc, top / 2, o0 + 0.1, dx), 0.3 / 0.25, top / 0.5)); }
+      else { const pl = new THREE.PlaneGeometry(bw, hh); scaleUV(pl, bw / 1.0, hh / 1.0); G.sh.push(put(pl, sc, top - hh / 2, o0 + 0.12)); }
+    } else if (hh > 0) { const pl = new THREE.PlaneGeometry(bw, hh); scaleUV(pl, style === 'paint' ? 1 : bw / 2.56, style === 'paint' ? 1 : hh / 1.6); G.sh.push(put(pl, sc, top - hh / 2, o0 + 0.1)); }
+    if (j > 0) G.pil.push(put(new THREE.BoxGeometry(0.3, gh, 0.2), sc - bw / 2 - 0.15, gh / 2, o0 + 0.1));
+  }
+  const col = T.color || '#b9bcbe', M = { sh: style === 'fold' ? stdMat(col, { map: shutTex('fold'), alphaTest: 0.4, side: THREE.DoubleSide, metalness: 0.4, roughness: 0.5 }) : stdMat(col, { map: shutTex(style), side: THREE.DoubleSide, metalness: 0.25, roughness: 0.55 }), house: stdMat(col, { metalness: 0.3, roughness: 0.5 }), pil: stdMat(b.color || DEFAULT_WALL), dark: stdMat('#3a332c') };
+  for (const [k, arr] of Object.entries(G)) { if (!arr.length) continue; const m = new THREE.Mesh(mergeGeometries(arr), M[k]); arr.forEach(x => x.dispose()); m.castShadow = m.receiveShadow = true; m.userData = { type: 'building', id: b.id }; g.add(m); }
+}
+function shutterHTML(b) {
+  const T = b.shutter || { state: 'none' }, on = T.state && T.state !== 'none';
+  const seg = (k, opts, cur0) => `<div class="seg" style="flex-wrap:wrap">${opts.map(([val, n]) => `<button data-act="shutset" data-k="${k}" data-v="${val}" class="${cur0 === val ? 'on' : ''}">${n}</button>`).join('')}</div>`;
+  return `<div class="tiny">鐵捲門</div>${seg('state', [['none', '不要'], ['closed', '拉下'], ['half', '半開'], ['open', '捲起']], T.state || 'none')}
+  ${on ? `<div class="tiny">樣式</div>${seg('style', [['slat', '橫條'], ['perf', '透孔'], ['fold', '伸縮拉門'], ['paint', '彩繪']], T.style || 'slat')}
+  <div class="tiny">顏色</div><div class="sw">${SHUT_SW.map(c => `<button data-act="shutset" data-k="color" data-v="${c}" class="${(T.color || '#b9bcbe') === c ? 'on' : ''}" style="background:${c}" aria-label="${c}"></button>`).join('')}<input type="color" data-shu="color" value="${T.color || '#b9bcbe'}" aria-label="自選顏色"></div>` : ''}`;
+}
+function shopHTML(b) {
+  const sh = b.shop || { type: 'none' }, D0 = SHOP_TYPES[sh.type] || SHOP_TYPES.none, v = { ...D0, ...sh };
+  const seg = (k, opts, cur0) => `<div class="seg" style="flex-wrap:wrap">${opts.map(([val, n]) => `<button data-act="shopset" data-k="${k}" data-v="${val}" class="${cur0 === val ? 'on' : ''}">${n}</button>`).join('')}</div>`;
+  return `<div style="display:grid;gap:8px">
+    <div class="tiny">店面類型</div>${seg('type', Object.entries(SHOP_TYPES).map(([k, o]) => [k, o.label]), sh.type || 'none')}
+    ${sh.type && sh.type !== 'none' ? `
+    <label class="f">招牌文字<input type="text" data-shk="name" maxlength="16" value="${esc(v.name || '')}"></label>
+    <div class="grid2"><label class="f">招牌底色<input type="color" data-shk="bg" value="${v.bg}"></label><label class="f">字的顏色<input type="color" data-shk="fg" value="${v.fg}"></label></div>
+    <div class="tiny">招牌</div>${seg('sign', [['h', '橫式'], ['v', '直式'], ['hv', '兩種都要'], ['none', '不要']], v.sign || 'h')}
+    <div class="tiny">門面</div>${seg('front', [['glass', '玻璃門面'], ['open', '開放式']], v.front === 'open' ? 'open' : 'glass')}` : ''}
+    ${shutterHTML(b)}
+    <label class="chk tiny"><input type="checkbox" data-act="arcade" ${b.arcade ? 'checked' : ''}> 騎樓（一樓往內退約 3 公尺，外側留柱子）</label>
+    <p class="tip" style="margin:0">店面、招牌和騎樓會加在臨路的那一面。想重現某家真實的店，拍一張店面照片貼到一樓最像；店面照片會蓋過這裡的門面，招牌仍會保留。</p>
+  </div>`;
+}
+
+/* ---------- 建築風格配件：歐風、日式、巴洛克街屋、現代簡約 ---------- */
+const STYLES = { none: '無', euro: '歐風', japan: '日式', baroque: '巴洛克街屋', modern: '現代簡約' };
+const STYLE_LOOK = {
+  euro: { color: '#efe6d6', material: 'paint', roof: { type: 'rail', style: 'parapet' }, facade: { win: 'window', frame: '#ece8e0' } },
+  japan: { color: '#ebe4d6', material: 'paint', ground: { material: 'wood', color: '#a8794f' }, roof: { type: 'gable', pitch: 28, color: '#4a4f55', dormer: 0, rot: 0 }, facade: { win: 'window', frame: '#7a5638' } },
+  baroque: { color: '#c9a98a', material: 'tile', roof: { type: 'flat' }, facade: { win: 'window', frame: '#7a5638' } },
+  modern: { color: '#d8d6d1', material: 'concrete', roof: { type: 'flat' }, facade: { win: 'tall', frame: '#3a3a3a' } },
+};
+function styleOn(g, b, ws, h, gh, FI) {
+  const st = b.style; if (!st || st === 'none') return;
+  const lv = Math.max(1, Math.round(b.levels || h / FLOOR)), fh = lv > 1 ? (h - gh) / (lv - 1) : h, F = normFacade(b), hasWin = ['window', 'grille', 'tall'].includes(F.win);
+  const G = { trim: [], dark: [], tile: [], wood: [], wood2: [], cloth: [], fin: [] }, up = new THREE.Vector3(0, 1, 0);
+  const wc = new THREE.Color(b.color || DEFAULT_WALL);
+  ws.forEach((w, i) => {
+    if (!FI.free[i]) return;
+    const [lx, lz] = w.L, ux = (w.R[0] - lx) / w.len, uz = (w.R[1] - lz) / w.len, [nx, nz] = w.n, isF = FI.front.has(i), isMain = i === FI.main;
+    const nv = new THREE.Vector3(nx, 0, nz), xa = new THREE.Vector3().crossVectors(up, nv).normalize(), basis = new THREE.Matrix4().makeBasis(xa, up, nv);
+    const put = (arr, geo, s0, y, o, dx = 0) => { geo.translate(dx, 0, 0); geo.applyMatrix4(basis.clone().setPosition(lx + ux * s0 + nx * o, y, lz + uz * s0 + nz * o)); arr.push(geo); };
+    const box = (arr, a, b0, c, s0, y, o, dx = 0, rx = 0) => { const geo = new THREE.BoxGeometry(a, b0, c); if (rx) geo.rotateX(rx); put(arr, geo, s0, y, o, dx); };
+    const nW = Math.max(1, Math.floor((w.len - 0.8) / 3)), sp = w.len / nW, xs = Array.from({ length: nW }, (_, j) => sp * (j + 0.5));
+    const ww = Math.min(1.5, sp - 0.7), wh = Math.min(1.45, fh - 1.0);
+    const winY = k => { const y0 = gh + (k - 1) * fh; return F.win === 'tall' ? [y0 + 0.15, y0 + fh - 0.4] : [y0 + Math.min(0.95, fh * 0.3), y0 + Math.min(0.95, fh * 0.3) + wh]; };
+    if (st === 'euro' || st === 'baroque') {
+      box(G.trim, w.len + 0.3, 0.28, 0.32, w.len / 2, h - 0.16, 0.16); box(G.trim, w.len + 0.5, 0.12, 0.48, w.len / 2, h + 0.03, 0.24);
+      if (!isF) return;
+      if (lv > 1) box(G.trim, w.len + 0.1, 0.22, 0.2, w.len / 2, gh, 0.1);
+      for (const s0 of [0.25, w.len - 0.25]) for (let y = (FI.arc === i ? gh : 0.15); y < h - 0.4; y += 0.6) box(G.trim, (Math.round(y / 0.6) % 2) ? 0.42 : 0.62, 0.26, 0.08, s0, y + 0.13, 0.04);
+      if (lv > 1) for (let j = 1; j < nW; j++) { box(G.trim, 0.34, h - gh - 0.4, 0.1, sp * j, gh + (h - gh - 0.4) / 2 + 0.1, 0.05); box(G.trim, 0.5, 0.16, 0.18, sp * j, h - 0.4, 0.09); }
+      if (FI.arc !== i && !(b.shop && b.shop.type && b.shop.type !== 'none')) for (let y = 0.45; y < gh - 0.3; y += 0.45) box(G.dark, w.len - 0.1, 0.03, 0.03, w.len / 2, y, 0.015);
+      if (hasWin) for (let k = 1; k < lv; k++) { const [yb, yt] = winY(k); for (const s0 of xs) {
+        box(G.trim, ww + 0.3, 0.08, 0.16, s0, yb - 0.08, 0.08);
+        if (st === 'baroque') { const tor = new THREE.TorusGeometry(ww / 2 + 0.1, 0.07, 6, 18, Math.PI); tor.translate(0, 0, 0); put(G.trim, tor, s0, yt + 0.02, 0.07); box(G.trim, 0.18, 0.3, 0.12, s0, yt + ww / 2 + 0.08, 0.08); }
+        else if (k % 2) { const l = new THREE.BoxGeometry(ww * 0.62, 0.08, 0.16); l.rotateZ(0.38); put(G.trim, l, s0, yt + 0.3, 0.08, -ww * 0.27); const r0 = new THREE.BoxGeometry(ww * 0.62, 0.08, 0.16); r0.rotateZ(-0.38); put(G.trim, r0, s0, yt + 0.3, 0.08, ww * 0.27); box(G.trim, ww + 0.36, 0.1, 0.16, s0, yt + 0.14, 0.08); }
+        else box(G.trim, ww + 0.36, 0.14, 0.18, s0, yt + 0.16, 0.09);
+      } }
+      if (st === 'baroque' && isMain && w.len >= 3) {
+        const W2 = w.len, H2 = Math.min(3.2, 1.4 + W2 * 0.16), sh = new THREE.Shape();
+        sh.moveTo(-W2 / 2, 0); sh.lineTo(-W2 / 2, H2 * 0.4); sh.lineTo(-W2 * 0.36, H2 * 0.4); sh.quadraticCurveTo(-W2 * 0.3, H2 * 0.75, -W2 * 0.16, H2 * 0.72); sh.quadraticCurveTo(-W2 * 0.06, H2 * 0.85, 0, H2);
+        sh.quadraticCurveTo(W2 * 0.06, H2 * 0.85, W2 * 0.16, H2 * 0.72); sh.quadraticCurveTo(W2 * 0.3, H2 * 0.75, W2 * 0.36, H2 * 0.4); sh.lineTo(W2 / 2, H2 * 0.4); sh.lineTo(W2 / 2, 0); sh.lineTo(-W2 / 2, 0);
+        const ex = new THREE.ExtrudeGeometry(sh, { depth: 0.28, bevelEnabled: false }); ex.translate(0, 0, -0.1); put(G.trim, ex, w.len / 2, h + 0.08, 0);
+        const md = new THREE.CylinderGeometry(0.42, 0.42, 0.12, 24); md.rotateX(Math.PI / 2); put(G.dark, md, w.len / 2, h + H2 * 0.58, 0.22);
+        for (const dx of [-W2 * 0.36, W2 * 0.36, -W2 / 2 + 0.15, W2 / 2 - 0.15]) { const sp0 = new THREE.SphereGeometry(0.16, 10, 8); put(G.trim, sp0, w.len / 2, h + H2 * 0.4 + 0.2, 0.05, dx); }
+      }
+    } else if (st === 'japan') {
+      if (!isF) return;
+      for (let k = 1; k < lv; k++) { const y0 = gh + (k - 1) * fh; box(G.tile, w.len + 0.3, 0.07, 0.95, w.len / 2, y0 + 0.12, 0.45, 0, 0.36); box(G.wood, w.len + 0.3, 0.12, 0.06, w.len / 2, y0 - 0.06, 0.86); }
+      box(G.tile, w.len + 0.4, 0.08, 1.1, w.len / 2, h + 0.05, 0.5, 0, 0.36);
+      for (const s0 of [0.08, w.len - 0.08]) box(G.wood, 0.14, h, 0.08, s0, h / 2, 0.04);
+      if (hasWin) for (let k = 1; k < lv; k++) { const [yb, yt] = winY(k); for (const s0 of xs) { const pl = new THREE.PlaneGeometry(ww + 0.1, yt - yb + 0.1); scaleUV(pl, (ww + 0.1) / 0.13, (yt - yb + 0.1) / 0.5); put(G.wood2, pl, s0, (yb + yt) / 2, 0.07); } }
+      const hasShop = b.shop && b.shop.type && b.shop.type !== 'none', hasSh = b.shutter && b.shutter.state && b.shutter.state !== 'none', gPhoto = (b.photos || []).some(p => p.wall === i && p.mode !== 'custom');
+      if (isMain && !hasShop && !hasSh && !gPhoto) {
+        const o0 = FI.arc === i ? -FI.arcD : 0, L = w.len - 0.6, pl = new THREE.PlaneGeometry(L, gh - 0.7); scaleUV(pl, L / 0.13, (gh - 0.7) / 0.5); put(G.wood2, pl, w.len / 2, (gh - 0.7) / 2 + 0.1, o0 + 0.06);
+        box(G.dark, L, gh - 0.75, 0.02, w.len / 2, (gh - 0.7) / 2 + 0.1, o0 + 0.02);
+        for (let q = -1; q <= 1; q++) box(G.cloth, 0.42, 0.75, 0.02, w.len / 2, gh - 1.25, o0 + 0.32, q * 0.44);
+        box(G.wood, 1.5, 0.06, 0.06, w.len / 2, gh - 0.86, o0 + 0.32);
+      }
+    } else if (st === 'modern') {
+      if (!isF) return;
+      if (lv > 1) { const n = Math.max(2, Math.floor(w.len / 0.9)); for (let j = 0; j <= n; j++) box(G.fin, 0.07, h - gh + 0.3, 0.45, 0.2 + j * (w.len - 0.4) / n, gh + (h - gh + 0.3) / 2, 0.32); }
+      box(G.dark, w.len + 0.1, 0.1, 0.1, w.len / 2, h + 0.3, 0.05);
+      if (FI.arc !== i) box(G.trim, w.len, 0.16, 1.5, w.len / 2, gh - 0.08, 0.75);
+    }
+  });
+  const M = { trim: stdMat('#' + wc.clone().lerp(new THREE.Color('#ffffff'), 0.55).getHexString()), dark: stdMat('#' + wc.clone().multiplyScalar(0.7).getHexString()), tile: stdMat('#4a4f55', { map: getTex('rooftile') }), wood: stdMat('#5e4330'), wood2: stdMat('#6b4a30', { map: getGrille(), alphaTest: 0.5, side: THREE.DoubleSide }), cloth: stdMat('#2b3d5c'), fin: stdMat(st === 'modern' ? '#3a3d40' : '#d8d6d1') };
+  for (const [k, arr] of Object.entries(G)) { if (!arr.length) continue; const m = new THREE.Mesh(mergeGeometries(arr.map(x => x.index ? x.toNonIndexed() : x)), M[k]); arr.forEach(x => x.dispose()); m.castShadow = k !== 'dark'; m.receiveShadow = true; m.userData = { type: 'building', id: b.id }; g.add(m); }
+}
+function styleHTML(b) {
+  const cur0 = b.style || 'none';
+  return `<div style="display:grid;gap:8px">
+    <div class="seg" style="flex-wrap:wrap">${Object.entries(STYLES).map(([k, n]) => `<button data-act="style" data-v="${k}" class="${cur0 === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+    <p class="tip" style="margin:0">${{ none: '選一種風格，會在臨路的立面加上對應的線腳、窗飾和配件。', euro: '歐風：頂部簷口、二樓腰帶、轉角石、壁柱、窗台與三角窗楣，一樓有分縫。', japan: '日式：每層一道瓦片小屋簷、木格子窗、轉角木柱；一樓沒有店面時會加木格子門和暖簾。', baroque: '巴洛克街屋（像迪化街）：弧形窗拱、壁柱，頂上加一座有圓章的山牆。', modern: '現代簡約：立面垂直格柵、一樓大雨遮、頂部細黑邊。' }[cur0]}</p>
+    ${cur0 !== 'none' ? `<button class="btn" data-act="styleLook">套用這個風格的建議外牆、屋頂和窗型</button>` : ''}
   </div>`;
 }
 let styleScope = 'bldg', stylePart = 'all';
@@ -2443,6 +2823,8 @@ function buildingHTML() {
   <section class="sec"><h3>屋頂${S.isBase ? '' : '（只影響這個方案）'}</h3>${roofHTML(b)}</section>
   <section class="sec"><h3>外牆${S.isBase ? '' : '（只影響這個方案）'}</h3>${wallStyleHTML(b)}</section>
   <section class="sec"><h3>窗戶與陽台${S.isBase ? '' : '（只影響這個方案）'}</h3>${facadeHTML(b)}</section>
+  <section class="sec"><h3>建築風格${S.isBase ? '' : '（只影響這個方案）'}</h3>${styleHTML(b)}</section>
+  <section class="sec"><h3>店面與騎樓${S.isBase ? '' : '（只影響這個方案）'}</h3>${shopHTML(b)}</section>
   <section class="sec"><h3>尺寸與位置</h3>
     <label class="f" style="margin-bottom:8px">名稱<input type="text" data-bk="name" value="${esc(b.name || '')}" placeholder="例如：轉角早餐店"></label>
     <div class="grid2"><label class="f">樓層<input type="number" min="1" max="120" step="1" data-bk="levels" value="${b.levels || Math.max(1, Math.round(b.height / FLOOR))}"></label><label class="f">牆高（公尺）<input type="number" min="1" max="500" step="0.1" data-bk="height" value="${fmt(b.height)}" id="hInput"></label></div>
@@ -2519,10 +2901,12 @@ function inspHTML() {
 }
 
 /* 右側事件 */
-$('#right').addEventListener('click', e => { const t = e.target.closest('[data-act]'); if (t && !peekBase) { if (t.tagName === 'INPUT' && t.type === 'checkbox' && t.dataset.act !== 'rpart' && t.dataset.act !== 'fchk') return; rightAct(t.dataset.act, t); } });
+$('#right').addEventListener('click', e => { const t = e.target.closest('[data-act]'); if (t && !peekBase) { if (t.tagName === 'INPUT' && t.type === 'checkbox' && t.dataset.act !== 'rpart' && t.dataset.act !== 'fchk' && t.dataset.act !== 'arcade') return; rightAct(t.dataset.act, t); } });
 $('#right').addEventListener('input', e => liveInput(e.target));
 $('#right').addEventListener('change', e => {
   const el = e.target, d = el.dataset; if (d.ui) return;
+  if (d.shu) { const b = curB(); if (!b) return; commit(); b.shutter = { ...(b.shutter || {}), [d.shu]: el.value }; rebuildBuilding(b.id); scheduleSave(); renderRight(); return; }
+  if (d.shk) { const b = curB(); if (!b) return; commit(); b.shop = { ...(b.shop || {}), [d.shk]: el.value }; rebuildBuilding(b.id); scheduleSave(); return; }
   if (d.sk) { el._c = false; scheduleSave(); renderRight(); return; }
   if (!d.bk && !d.lk && !d.pk && !d.zk && !d.rk && !d.dk) return;
   el._c = false; scheduleSave(); renderLeft();
@@ -2550,7 +2934,9 @@ function liveInput(el) {
     if (k === 'pitch') { r.pitch = v; const ri = $('#riseIn'); if (ri) ri.value = fmt(roofRise(b)); el.parentElement.firstChild.textContent = `坡度 ${v}° `; }
     else if (k === 'rise') { if (v <= 0) return; const rs = roofRects(b); const i0 = Math.max(0, rs.findIndex((R, i) => partOn(b, i))); const R = orient(rs[i0], r.rot); r.pitch = Math.round(clamp(Math.atan(v / (R.W / 2)) * 180 / Math.PI, 5, 70)); }
     else if (k === 'trise') { r.rise = v; el.parentElement.firstChild.textContent = `高低差 ${fmt(v)} m `; }
-    else if (k === 'cover' || k === 'ratio' || k === 'low' || k === 'eave') { r[k] = v; el.parentElement.firstChild.textContent = { cover: `覆蓋範圍 ${Math.round(v * 100)}% `, ratio: `覆蓋 ${Math.round(v * 100)}% `, low: `離屋頂 ${fmt(v)} m `, eave: `屋簷高 ${fmt(v)} m ` }[k]; }
+    else if (k === 'cover' || k === 'ratio' || k === 'low' || k === 'eave' || k === 'wallH') { r[k] = v; el.parentElement.firstChild.textContent = { cover: `覆蓋範圍 ${Math.round(v * 100)}% `, ratio: `覆蓋 ${Math.round(v * 100)}% `, low: `離屋頂 ${fmt(v)} m `, eave: `屋簷高 ${fmt(v)} m `, wallH: `牆高 ${fmt(v)} m ` }[k]; }
+    else if (k === 'wallColor') r.wallColor = v;
+    else if (k === 'crise') { r.rise = v; el.parentElement.firstChild.textContent = `尖頂高 ${fmt(v)} m `; }
     else if (k === 'rail') r.rail = v;
     else if (k === 'color') r.color = v;
     rebuildSoon(b.id);
@@ -2601,6 +2987,13 @@ async function rightAct(a, t) {
   else if (a === 'resetLook') { commit(); b.color = null; b.groundColor = null; b.material = 'paint'; delete b.ground; delete b.texScale; delete b.wallStyles; reB(); }
   else if (a === 'roofType') { commit(); const k = t.dataset.k, old = b.roof || { type: 'flat' }; b.roofMem = { ...(b.roofMem || {}), [old.type]: { ...old } }; b.roof = k === 'flat' ? { type: 'flat' } : { ...ROOF_PRESET[k], ...(b.roofMem[k] || {}), type: k }; reB(); }
   else if (a === 'rset') { commit(); const v = t.dataset.v; b.roof[t.dataset.k] = v; reB(); }
+  else if (a === 'shopset') { commit(); const k = t.dataset.k, val = t.dataset.v; if (k === 'type') { const nd = SHOP_TYPES[val] || {}; b.shop = val === 'none' ? { type: 'none' } : { type: val, name: nd.name, bg: nd.bg, fg: nd.fg, front: nd.front, sign: nd.sign }; } else b.shop = { ...(b.shop || {}), [k]: val }; reB(); }
+  else if (a === 'style') { commit(); b.style = t.dataset.v; reB(); }
+  else if (a === 'styleLook') { const L0 = STYLE_LOOK[b.style]; if (L0) { commit(); b.color = L0.color; b.material = L0.material; if (L0.ground) b.ground = { ...L0.ground }; else delete b.ground; delete b.wallStyles; const old = b.roof || { type: 'flat' }; b.roofMem = { ...(b.roofMem || {}), [old.type]: { ...old } }; b.roof = { ...(ROOF_PRESET[L0.roof.type] || {}), ...L0.roof }; b.facade = { ...normFacade(b), ...L0.facade }; delete b.facade.type; reB(); toast('已套用建議的外牆、屋頂和窗型，可以再個別調整；按 ⌘Z 復原'); } }
+  else if (a === 'shutset') { commit(); b.shutter = { state: 'none', style: 'slat', color: '#b9bcbe', ...(b.shutter || {}), [t.dataset.k]: t.dataset.v }; reB(); }
+  else if (a === 'arcade') { commit(); b.arcade = t.checked; reB(); }
+  else if (a === 'tankMove') { commit(); b.tank.slot = ((b.tank.slot | 0) + 1) % Math.max(1, tankSpots(b).spots.length); reB(); }
+  else if (a === 'garden') { commit(); b.garden = t.dataset.v; reB(); }
   else if (a === 'tank') { commit(); b.tank = { n: 0, style: 'steel', ...(b.tank || {}) }; b.tank[t.dataset.k] = t.dataset.k === 'n' ? +t.dataset.v : t.dataset.v; reB(); }
   else if (a === 'rpart') { commit(); const rs = roofRects(b); b.roof.parts = rs.map((_, i) => partOn(b, i)); b.roof.parts[+t.dataset.i] = t.checked; if (!b.roof.parts.some(Boolean)) b.roof.parts[0] = true; reB(); }
   else if (a === 'palign') { const p = st.props.find(q => q.id === sel.id); commit(); const r = alignProp(p, t.dataset.k); if (!r) toast(t.dataset.k === 'wall' ? '附近找不到牆面' : '附近找不到道路'); rebuildProp(p.id); changed({ right: true }); }
@@ -3300,7 +3693,7 @@ async function openProject(id) {
 
 /* ================= 啟動 ================= */
 await DB.open();
-window.__app = { clustersOf, alignGroup, squarePoly, ctl: () => controls, mergeExpansion, openExpand, get expD() { return expD; }, set expD(v) { expD = v; }, get walk() { return walk; }, get viewMode() { return viewMode; }, groundAt, searchPlaces, overpass, osmToState, get rowSpacing() { return rowSpacing; }, roofRise, get P() { return P; }, get S() { return S; }, get sel() { return sel; }, select, switchScenario, flushSave, DB, wallsOf, peek, exportProject, importBackup, openProject, setViewMode, get mode() { return mode; }, camera: () => cam, canvas };
+window.__app = { scene, clustersOf, alignGroup, squarePoly, ctl: () => controls, mergeExpansion, openExpand, get expD() { return expD; }, set expD(v) { expD = v; }, get walk() { return walk; }, get viewMode() { return viewMode; }, groundAt, searchPlaces, overpass, osmToState, get rowSpacing() { return rowSpacing; }, roofRise, get P() { return P; }, get S() { return S; }, get sel() { return sel; }, select, switchScenario, flushSave, DB, wallsOf, peek, exportProject, importBackup, openProject, setViewMode, get mode() { return mode; }, camera: () => cam, canvas };
 const last = (() => { try { return localStorage.getItem('sr_last'); } catch (e) { return null; } })();
 if (last && await DB.getProject(last)) openProject(last); else showHome();
 }
