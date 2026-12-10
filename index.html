@@ -93,6 +93,7 @@ label.rng{display:grid;grid-template-columns:62px 1fr;gap:8px;align-items:center
   <button id="redoBtn" class="btn ibtn" title="重做（Ctrl+Shift+Z）" aria-label="重做">↷</button>
   <div class="seg" id="viewSeg"><button data-v="3d" class="on">3D 斜視</button><button data-v="top">俯視</button><button data-v="walk" title="點一下地面，站到那裡用行人高度看">走到街上</button></div>
   <button id="estBtn" class="btn" title="把高度為估算的建物標成黃色">標示估算</button>
+  <button id="expandBtn" class="btn hidden" title="往外多抓一圈 OpenStreetMap 資料，改造都會保留">擴大範圍</button>
   <div class="menu">
     <button id="lightBtn" class="btn" title="調整太陽方向與時段">光線</button>
     <div id="lightPop" class="pop hidden lp">
@@ -321,6 +322,13 @@ details[open]{display:grid;gap:6px}
 .res button:hover{border-color:var(--ink)}
 #mStatus{font-size:13px;min-height:20px}
 .steps2{display:grid;gap:6px}
+#mapScreen.exp .mc{display:none!important}#mapScreen:not(.exp) .mx{display:none!important}
+.xdirs{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.xd{display:flex;align-items:center;gap:4px;background:#fff;border:1px solid var(--line);border-radius:9px;padding:6px 8px;font-size:13px}
+.xd b{width:18px}.xd span{flex:1;text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap}
+.xd button{width:28px;height:28px;border-radius:7px;border:1px solid var(--line);background:var(--paper);cursor:pointer;font:inherit}
+.xh{width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid #cf4426;box-shadow:0 1px 4px rgba(0,0,0,.35);cursor:grab}
+.xwarn{color:#9a321b}
 .step{display:grid;grid-template-columns:72px 1fr;gap:8px;font-size:12px;padding:7px 10px;border-radius:8px;background:var(--paper2);border:1px solid var(--line)}
 .step span{color:var(--mute)}
 .step.ok{background:#e8f2e6;border-color:#bcd8b5}.step.ok span{color:#2f6a37}
@@ -335,13 +343,19 @@ details[open]{display:grid;gap:6px}
 </style>
 <div id="mapScreen" class="overlay hidden">
   <div class="mside">
-    <div class="row"><button class="btn" data-m="back">← 返回</button></div>
-    <div><h2>選一個路口</h2><p class="tip">搜尋地址或路名，或直接在地圖上點你想改造的路口。紅框就是專案範圍，可拖曳紅點移動。</p></div>
-    <form id="mSearch" class="row"><input type="text" id="mQ" placeholder="例如：師大路 龍泉街口" aria-label="搜尋地點"><button class="btn" type="submit">搜尋</button></form>
-    <div class="res" id="mRes"></div>
-    <label class="f">範圍大小：約 <b id="mSizeV">180</b> 公尺見方<input type="range" id="mSize" min="80" max="320" step="10" value="180"></label>
-    <label class="f">專案名稱<input type="text" id="mName" value="我的路口"></label>
-    <button class="btn pri" id="mGo" style="min-height:44px">建立專案（抓取 OpenStreetMap 資料）</button>
+    <div class="row mc"><button class="btn" data-m="back">← 返回</button></div>
+    <div class="mx"><div class="row"><button class="btn" data-xb="back">← 回到街區</button></div></div>
+    <div class="mx"><h2>擴大範圍</h2><p class="tip">實線框是目前已有的範圍，紅色虛線框是擴大後的範圍。拖曳虛線四邊的圓點，或用下面的按鈕調整。只會抓新增那一圈的資料，你做過的改造、照片、方案都不會動。</p></div>
+    <div class="mx xdirs" id="xDirs"></div>
+    <div class="mx row wrap"><button class="btn" data-xq="40">四周各 +40 m</button><button class="btn" data-xq="80">四周各 +80 m</button><button class="btn" data-xq="0">重設</button></div>
+    <div class="mx tiny" id="xSum"></div>
+    <button class="mx btn pri" id="xGo" style="min-height:44px">抓取新範圍的資料</button>
+    <div class="mc"><h2>選一個路口</h2><p class="tip">搜尋地址或路名，或直接在地圖上點你想改造的路口。紅框就是專案範圍，可拖曳紅點移動。</p></div>
+    <form id="mSearch" class="row mc"><input type="text" id="mQ" placeholder="例如：師大路 龍泉街口" aria-label="搜尋地點"><button class="btn" type="submit">搜尋</button></form>
+    <div class="res mc" id="mRes"></div>
+    <label class="f mc">範圍大小：約 <b id="mSizeV">180</b> 公尺見方<input type="range" id="mSize" min="80" max="320" step="10" value="180"></label>
+    <label class="f mc">專案名稱<input type="text" id="mName" value="我的路口"></label>
+    <button class="btn pri mc" id="mGo" style="min-height:44px">建立專案（抓取 OpenStreetMap 資料）</button>
     <div id="mSteps" class="steps2"></div>
     <div id="mStatus"></div>
     <div id="mActions"></div>
@@ -708,10 +722,10 @@ function clearGroup(g) { while (g.children.length) { const c = g.children.pop();
 /* ---------- 地面與道路 ---------- */
 function buildStatic() {
   clearGroup(gGround);
-  const { hw, hh } = P.extent; const big = Math.max(hw, hh) * 6 + 400;
+  const { hw, hh } = P.extent; const big = Math.max(hw, hh) * 6 + 400; const Bd = P.bounds || { x0: -hw, x1: hw, z0: -hh, z1: hh };
   const g0 = new THREE.Mesh(new THREE.PlaneGeometry(big, big), stdMat('#e3dccf')); g0.rotation.x = -Math.PI / 2; g0.position.y = -0.02; g0.receiveShadow = true; gGround.add(g0);
-  const plate = new THREE.Mesh(new THREE.PlaneGeometry(hw * 2 + 30, hh * 2 + 30), stdMat('#f1ede5')); plate.rotation.x = -Math.PI / 2; plate.receiveShadow = true; gGround.add(plate);
-  const bp = [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh], [-hw, -hh]].map(([x, z]) => new THREE.Vector3(x, 0.06, z));
+  const plate = new THREE.Mesh(new THREE.PlaneGeometry(Bd.x1 - Bd.x0 + 30, Bd.z1 - Bd.z0 + 30), stdMat('#f1ede5')); plate.rotation.x = -Math.PI / 2; plate.position.set((Bd.x0 + Bd.x1) / 2, 0, (Bd.z0 + Bd.z1) / 2); plate.receiveShadow = true; gGround.add(plate);
+  const bp = [[Bd.x0, Bd.z0], [Bd.x1, Bd.z0], [Bd.x1, Bd.z1], [Bd.x0, Bd.z1], [Bd.x0, Bd.z0]].map(([x, z]) => new THREE.Vector3(x, 0.06, z));
   const border = new THREE.Line(new THREE.BufferGeometry().setFromPoints(bp), new THREE.LineDashedMaterial({ color: '#b3a994', dashSize: 3, gapSize: 2 })); border.computeLineDistances(); border.raycast = () => {}; gGround.add(border);
   if (P.kind === 'blank') { const gr = new THREE.GridHelper(Math.max(hw, hh) * 2, Math.round(Math.max(hw, hh) * 2 / 5), '#cdc3b1', '#ddd4c4'); gr.position.y = 0.01; gr.raycast = () => {}; gGround.add(gr); }
   const s = Math.max(hw, hh) * 1.4 + 40; Object.assign(sun.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: 1, far: 1200 }); sun.shadow.camera.updateProjectionMatrix();
@@ -1781,10 +1795,10 @@ function focusSel() {
   controls.update(); saveViewSoon();
 }
 function viewAll() {
-  if (!P) return; const ext = Math.max(P.extent.hw, P.extent.hh);
-  controls.target.set(0, 0, 0);
-  if (cam === ortho) { orthoHalf = ext * 1.1; ortho.zoom = 1; ortho.position.set(0, 800, 0.01); resize(); }
-  else cam.position.set(ext * 1.15, ext * 1.55, ext * 1.75);
+  if (!P) return; const Bd = P.bounds, cx = Bd ? (Bd.x0 + Bd.x1) / 2 : 0, cz = Bd ? (Bd.z0 + Bd.z1) / 2 : 0, ext = Bd ? Math.max(Bd.x1 - Bd.x0, Bd.z1 - Bd.z0) / 2 : Math.max(P.extent.hw, P.extent.hh);
+  controls.target.set(cx, 0, cz);
+  if (cam === ortho) { orthoHalf = ext * 1.1; ortho.zoom = 1; ortho.position.set(cx, 800, cz + 0.01); resize(); }
+  else cam.position.set(cx + ext * 1.15, ext * 1.55, cz + ext * 1.75);
   controls.update(); saveViewSoon();
 }
 $('#zoomBar').onclick = e => { const z = e.target.closest('[data-z]')?.dataset.z; if (z === 'in') zoomBy(0.7); else if (z === 'out') zoomBy(1.43); else if (z === 'focus') focusSel(); else if (z === 'all') viewAll(); };
@@ -2398,7 +2412,7 @@ document.addEventListener('click', () => { $('#exportMenu').classList.add('hidde
 $('#exportMenu').onclick = e => { const k = e.target.dataset.e; if (k === 'backup') exportProject(); if (k === 'import') { $('#fileImport').value = ''; $('#fileImport').click(); } if (k === 'png') exportPNG(); };
 $('#tglL').onclick = () => { $('#left').classList.toggle('open'); $('#right').classList.remove('open'); };
 $('#tglR').onclick = () => { $('#right').classList.toggle('open'); $('#left').classList.remove('open'); };
-function renderAll() { $('#pname').value = P.name; renderLeft(); renderRight(); renderHint(); updUndo(); }
+function renderAll() { $('#expandBtn').classList.toggle('hidden', !P.origin); $('#pname').value = P.name; renderLeft(); renderRight(); renderHint(); updUndo(); }
 
 /* ================= 匯出／匯入 ================= */
 function previewNoDownload() { modal(`<h2>這裡暫時不能存成檔案</h2><p>這個預覽頁面目前無法存檔。要匯出備份或圖片，請使用下載版（用本機伺服器、GitHub Pages 或 Netlify 開啟）。預覽版的內容仍會自動存在這個瀏覽器裡。</p><div class="row" style="justify-content:flex-end"><button class="btn pri" data-x="cancel">知道了</button></div>`); $('#mbox').onclick = e => { if (e.target.dataset.x) closeModal(); }; }
@@ -2573,7 +2587,11 @@ async function searchPlaces(q, onStatus) {
   return [];
 }
 function osmToState(json, lat, lon, size) {
-  const pj = makeProj(lat, lon), half = size / 2, rh = half * 1.5, B = [], R = [];
+  const half = size / 2, rh = half * 1.5;
+  return osmParse(json, makeProj(lat, lon), (cx, cz) => Math.abs(cx) <= half && Math.abs(cz) <= half, p => Math.abs(p[0]) < rh && Math.abs(p[1]) < rh, '');
+}
+function osmParse(json, pj, bIn, inside, rtag) {
+  const B = [], R = [], ways = new Set();
   for (const el of json.elements || []) {
     const t = el.tags || {};
     if (t.building && (el.type === 'way' || el.type === 'relation')) {
@@ -2581,19 +2599,19 @@ function osmToState(json, lat, lon, size) {
       const rings = el.type === 'way' ? (el.geometry ? [el.geometry] : []) : (el.members || []).filter(m => m.role === 'outer' && m.geometry?.length > 3 && m.geometry[0].lat === m.geometry[m.geometry.length - 1].lat && m.geometry[0].lon === m.geometry[m.geometry.length - 1].lon).map(m => m.geometry);
       rings.forEach((ring, k) => {
         const pts = cleanPoly(ring.map(g => pj.fwd(g.lat, g.lon))); if (pts.length < 3 || Math.abs(polyArea(pts)) < 4) return;
-        const [cx, cz] = centroid(pts); if (Math.abs(cx) > half || Math.abs(cz) > half) return;
+        const [cx, cz] = centroid(pts); if (!bIn(cx, cz)) return;
         const H0 = parseHeight(t);
         B.push({ id: `osm_${el.type[0]}${el.id}${k ? '_' + k : ''}`, osmId: `${el.type}/${el.id}`, name: t.name || (t['addr:street'] ? `${t['addr:street']}${t['addr:housenumber'] ? ' ' + t['addr:housenumber'] + '號' : ''}` : ''), footprint: pts, height: H0.height, levels: H0.levels, heightEstimated: H0.est, heightSrc: H0.src, color: null, material: 'paint', roofColor: null, photos: [] });
       });
     } else if (el.type === 'way' && t.highway && el.geometry && t.highway !== 'corridor' && t.highway !== 'proposed' && t.highway !== 'construction') {
-      const all = el.geometry.map(g => pj.fwd(g.lat, g.lon)); const inside = p => Math.abs(p[0]) < rh && Math.abs(p[1]) < rh;
+      const all = el.geometry.map(g => pj.fwd(g.lat, g.lon)); ways.add(el.id);
       let run = [];
-      const flush = () => { if (run.length > 1) R.push({ id: `osm_w${el.id}_${R.length}`, name: t.name || '', width: num(t.width) || (num(t.lanes) ? num(t.lanes) * 3.3 : RW[t.highway] ?? 6), foot: FOOT.has(t.highway) || t.footway === 'sidewalk', pts: run.map(p => [+p[0].toFixed(2), +p[1].toFixed(2)]) }); run = []; };
+      const flush = () => { if (run.length > 1) R.push({ id: `osm_w${el.id}_${rtag}${R.length}`, way: el.id, name: t.name || '', width: num(t.width) || (num(t.lanes) ? num(t.lanes) * 3.3 : RW[t.highway] ?? 6), foot: FOOT.has(t.highway) || t.footway === 'sidewalk', pts: run.map(p => [+p[0].toFixed(2), +p[1].toFixed(2)]) }); run = []; };
       all.forEach((p, i) => { if (inside(p) || (all[i - 1] && inside(all[i - 1])) || (all[i + 1] && inside(all[i + 1]))) run.push(p); else flush(); }); flush();
     }
   }
   R.sort((a, b) => (b.foot ? 0 : 1) - (a.foot ? 0 : 1));
-  return { buildings: B, roads: R };
+  return { buildings: B, roads: R, ways };
 }
 function simplifiedBlocks(roads) {
   const B = []; const mk = (x0, z0, x1, z1, i) => B.push({ id: uid('b_'), name: '簡化量體', footprint: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], levels: 4, height: 13.3, heightEstimated: true, heightSrc: 'estimate', color: null, material: 'paint', roofColor: null, photos: [] });
@@ -2608,6 +2626,7 @@ function newProject({ name, kind, lat, lon, size, buildings, roads }) {
 function migrate(p) {
   if (!p.schema || p.schema < 2) { const roads = p.roads || []; p.scenarios.forEach(s => { s.state.roads ||= structuredClone(roads); }); delete p.roads; p.schema = 2; }
   p.inspirations ||= []; p.pendingSync ||= [];
+  if (p.origin) projBounds(p);
   p.scenarios.forEach(s => { s.state.roads ||= []; s.state.props ||= []; s.state.zones ||= []; s.state.buildings.forEach(b => { b.roof ||= { type: 'flat' }; b.photos ||= []; }); });
   return p;
 }
@@ -2620,13 +2639,14 @@ function ensureLeaflet() {
 }
 function mNotice(html) { $('#mNotice').innerHTML = html ? `<div class="note">${html}</div>` : ''; }
 const MSTEP = { map: ['地圖底圖', 'wait', ''], search: ['地點搜尋', 'idle', '可略過，直接在地圖上點路口'], import: ['建物匯入', 'idle', ''] };
-function setStep(k, st, msg = '') { MSTEP[k][1] = st; MSTEP[k][2] = msg; $('#mSteps').innerHTML = Object.values(MSTEP).map(([n, s2, m]) => `<div class="step ${s2}"><b>${n}</b><span>${{ idle: '尚未開始', wait: '進行中', ok: '成功', fail: '失敗' }[s2]}${m ? '：' + esc(m) : ''}</span></div>`).join(''); }
+function setStep(k, st, msg = '') { MSTEP[k][1] = st; MSTEP[k][2] = msg; $('#mSteps').innerHTML = Object.entries(MSTEP).filter(([k0]) => mapMode !== 'expand' || k0 !== 'search').map(([, v0]) => v0).map(([n, s2, m]) => `<div class="step ${s2}"><b>${n}</b><span>${{ idle: '尚未開始', wait: '進行中', ok: '成功', fail: '失敗' }[s2]}${m ? '：' + esc(m) : ''}</span></div>`).join(''); }
 function saveMapSel() { try { localStorage.setItem('sr_map_last', JSON.stringify({ lat: lcenter.lat, lng: lcenter.lng, size: +$('#mSize').value, name: $('#mName').value })); } catch (e) {} }
 function mActions(html) { $('#mActions').innerHTML = html ? `<div class="box">${html}</div>` : ''; }
 $('#mActions').addEventListener('click', async e => {
   const a = e.target.dataset.ma; if (!a) return;
   if (a === 'retry') { mActions(''); $('#mGo').click(); }
   else if (a === 'simple') { const size = +$('#mSize').value; const p = newProject({ name: $('#mName').value.trim() || '我的路口', kind: 'simple', lat: lcenter.lat, lon: lcenter.lng, size, buildings: simplifiedBlocks(lastRoads || []), roads: lastRoads || [] }); await DB.putProject(p); mActions(''); await openProject(p.id); }
+  else if (a === 'xretry') { mActions(''); $('#xGo').click(); }
   else if (a === 'demo') { mActions(''); let p = await DB.getProject('demo2'); if (!p) { p = await demoProject(); await DB.putProject(p); } openProject('demo2'); }
 });
 let lastRoads = null;
@@ -2636,11 +2656,16 @@ async function openMap() {
     modal(`<h2>真實街區需要用下載版開啟</h2><p>這個預覽頁面在 Claude 裡執行，瀏覽器不允許它連線到 OpenStreetMap 的地圖和資料服務。示範街區和空白街區在這裡都能完整操作；要用真實路口開局，請下載網站檔案，用本機伺服器、GitHub Pages 或 Netlify 開啟。</p><div class="row" style="justify-content:flex-end"><button class="btn pri" data-x="cancel">知道了</button></div>`);
     $('#mbox').onclick = e => { if (e.target.dataset.x) closeModal(); }; return;
   }
-  $('#home').classList.add('hidden'); $('#mapScreen').classList.remove('hidden');
+  leaveExpandMap(); $('#home').classList.add('hidden'); $('#mapScreen').classList.remove('hidden');
   try { const m = JSON.parse(localStorage.getItem('sr_map_last') || 'null'); if (m && !lmap) { lcenter = { lat: m.lat, lng: m.lng }; $('#mSize').value = m.size || 180; if (m.name) $('#mName').value = m.name; } } catch (e) {}
+  if (!(await initLmap())) return;
+  lrect.addTo(lmap); lpin.addTo(lmap); lpin.setLatLng(lcenter); lmap.setView(lcenter, Math.max(lmap.getZoom(), 16));
+  setTimeout(() => { lmap.invalidateSize(); updRect(); }, 50);
+}
+async function initLmap() {
   if (MSTEP.map[1] !== 'ok') setStep('map', 'wait', '載入圖磚中'); else setStep('map', 'ok', MSTEP.map[2]);
   mNotice(IS_FILE ? '你現在是直接雙擊開啟檔案（網址開頭是 file://）。這樣 OpenStreetMap 的地圖圖磚多半會被拒絕。請改用本機伺服器開啟：在檔案所在資料夾執行 <b>python3 -m http.server 8000</b>，再打開 http://localhost:8000；或把資料夾放到 GitHub Pages、Netlify。' : '');
-  try { await ensureLeaflet(); } catch (e) { setStep('map', 'fail', '地圖元件（Leaflet）載入失敗，請確認網路'); mActions('<p>地圖元件載不進來，暫時無法選路口。</p><div class="row wrap"><button class="btn" data-ma="demo">改玩示範街區</button></div>'); return; }
+  try { await ensureLeaflet(); } catch (e) { setStep('map', 'fail', '地圖元件（Leaflet）載入失敗，請確認網路'); mActions(mapMode === 'expand' ? '<p>地圖元件載不進來，暫時無法擴大範圍。請確認網路後再試。</p>' : '<p>地圖元件載不進來，暫時無法選路口。</p><div class="row wrap"><button class="btn" data-ma="demo">改玩示範街區</button></div>'); return false; }
   if (!lmap) {
     lmap = L.map('lmap', { zoomControl: true }).setView(lcenter, 17);
     let tl = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 貢獻者' }).addTo(lmap);
@@ -2651,9 +2676,9 @@ async function openMap() {
     lpin = L.marker(lcenter, { draggable: true, icon: L.divIcon({ className: '', html: '<div class="pin"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }) }).addTo(lmap);
     lpin.on('dragend', e => { lcenter = e.target.getLatLng(); updRect(); saveMapSel(); });
     lpin.on('drag', e => { lcenter = e.target.getLatLng(); updRect(); });
-    lmap.on('click', e => { lcenter = e.latlng; lpin.setLatLng(lcenter); updRect(); saveMapSel(); });
+    lmap.on('click', e => { if (mapMode !== 'create') return; lcenter = e.latlng; lpin.setLatLng(lcenter); updRect(); saveMapSel(); });
   }
-  setTimeout(() => { lmap.invalidateSize(); updRect(); }, 50);
+  return true;
 }
 function updRect() {
   const size = +$('#mSize').value; $('#mSizeV').textContent = size; const half = size / 2;
@@ -2698,6 +2723,126 @@ $('#mGo').onclick = async () => {
   } finally { btn.disabled = false; }
 };
 
+
+/* ================= 擴大範圍 ================= */
+let mapMode = 'create', expO = null, expD = { n: 0, e: 0, s: 0, w: 0 }, expL = null;
+const XMAX = 300, XAREA = 300000, XM = 40;
+function projBounds(p) { if (!p.bounds) { const { hw, hh } = p.extent; p.bounds = { x0: -hw, x1: hw, z0: -hh, z1: hh }; } return p.bounds; }
+function setBounds(p, b) { p.bounds = b; p.extent = { hw: Math.max(-b.x0, b.x1), hh: Math.max(-b.z0, b.z1) }; }
+const expN = () => ({ x0: expO.x0 - expD.w, x1: expO.x1 + expD.e, z0: expO.z0 - expD.n, z1: expO.z1 + expD.s });
+function stripsOf(O, N) {
+  const out = [], add = (x0, x1, z0, z1) => { if (x1 - x0 > 0.5 && z1 - z0 > 0.5) out.push({ x0, x1, z0, z1 }); };
+  add(N.x0, O.x0, N.z0, N.z1); add(O.x1, N.x1, N.z0, N.z1); add(O.x0, O.x1, N.z0, O.z0); add(O.x0, O.x1, O.z1, N.z1);
+  return out;
+}
+function llBox(r, pad = 0) { const [s, w] = proj.inv(r.x0 - pad, r.z1 + pad), [n, e] = proj.inv(r.x1 + pad, r.z0 - pad); return { s, w, n, e }; }
+const bbStr = b => `${b.s.toFixed(6)},${b.w.toFixed(6)},${b.n.toFixed(6)},${b.e.toFixed(6)}`;
+async function fetchStrips(O, N, onStatus) {
+  const q = stripsOf(O, N).map(r => { const bb = bbStr(llBox(r, 8)), hb = bbStr(llBox(r, XM)); return `way["building"](${bb});relation["building"](${bb});way["highway"](${hb});`; }).join('');
+  return overpass(`[out:json][timeout:60];(${q});out geom;`, onStatus);
+}
+function polyOverlap(a, b) {
+  const near = (p, c) => p.map(([x, z]) => [x + (c[0] - x) * 0.15, z + (c[1] - z) * 0.15]);
+  const ca = centroid(a), cb = centroid(b);
+  return pip(ca[0], ca[1], b) || pip(cb[0], cb[1], a) || near(a, ca).some(([x, z]) => pip(x, z, b)) || near(b, cb).some(([x, z]) => pip(x, z, a));
+}
+function mergeExpansion(json, O, N) {
+  const tag = 'e' + Date.now().toString(36) + '_';
+  const inN = (x, z) => x >= N.x0 && x <= N.x1 && z >= N.z0 && z <= N.z1, inO = (x, z) => x >= O.x0 && x <= O.x1 && z >= O.z0 && z <= O.z1;
+  const { buildings, roads, ways } = osmParse(json, proj, (x, z) => inN(x, z) && !inO(x, z), p => p[0] > N.x0 - XM && p[0] < N.x1 + XM && p[1] > N.z0 - XM && p[1] < N.z1 + XM, tag);
+  buildings.forEach(b => { b.roof = { type: 'flat' }; });
+  const base = P.scenarios.find(s => s.isBase) || P.scenarios[0];
+  const baseRoad = new Map(base.state.roads.map(r => [r.id, JSON.stringify(r)]));
+  const pieces = w => { const pre = `osm_w${w}_`; return [...baseRoad.keys()].filter(k => k.startsWith(pre)).length; };
+  let added = 0, newRoads = 0; const skipped = new Set(), keptRoad = new Set();
+  for (const sc of P.scenarios) {
+    const st = sc.state, have = new Set(st.buildings.map(b => b.id)), mine = st.buildings.filter(b => !b.osmId);
+    for (const nb of buildings) {
+      if (have.has(nb.id)) continue;
+      if (mine.some(m => polyOverlap(m.footprint, nb.footprint))) { skipped.add(nb.id); continue; }
+      st.buildings.push(structuredClone(nb)); if (sc === base) added++;
+    }
+    for (const w of ways) {
+      const pre = `osm_w${w}_`, old = st.roads.filter(r => r.id.startsWith(pre));
+      if (old.length !== pieces(w) || old.some(r => baseRoad.get(r.id) !== JSON.stringify(r))) { keptRoad.add(sc.name); continue; }
+      const fresh = roads.filter(r => r.way === w); if (sc === base && !old.length) newRoads += fresh.length ? 1 : 0;
+      st.roads = st.roads.filter(r => !r.id.startsWith(pre)).concat(structuredClone(fresh));
+    }
+    st.roads.sort((a, b) => (b.foot ? 0 : 1) - (a.foot ? 0 : 1));
+  }
+  setBounds(P, N);
+  const est = buildings.filter(b => b.heightEstimated).length;
+  P.expansions ||= []; P.expansions.push({ at: Date.now(), from: O, to: N, buildings: added, roads: newRoads });
+  if (P.importStats) { P.importStats.buildings = (P.importStats.buildings || 0) + added; P.importStats.est = (P.importStats.est || 0) + est; }
+  P.fetchedAt = Date.now();
+  return { added, est, newRoads, skipped: skipped.size, keptRoad: [...keptRoad] };
+}
+function leaveExpandMap() {
+  mapMode = 'create'; $('#mapScreen').classList.remove('exp');
+  if (expL && lmap) { expL.forEach(l => lmap.removeLayer(l)); } expL = null;
+}
+function exitExpand() { leaveExpandMap(); mActions(''); $('#mapScreen').classList.add('hidden'); }
+async function openExpand() {
+  if (!P?.origin) return;
+  if (IS_PREVIEW) { modal(`<h2>擴大範圍需要用下載版開啟</h2><p>這個預覽頁面不能連線到 OpenStreetMap。請在 GitHub Pages 版（或本機伺服器）打開同一個專案再擴大。</p><div class="row" style="justify-content:flex-end"><button class="btn pri" data-x="cancel">知道了</button></div>`); $('#mbox').onclick = e => { if (e.target.dataset.x) closeModal(); }; return; }
+  if (walk) exitWalk();
+  await flushSave();
+  mapMode = 'expand'; expO = { ...projBounds(P) }; expD = { n: 0, e: 0, s: 0, w: 0 };
+  $('#mapScreen').classList.add('exp'); $('#mapScreen').classList.remove('hidden'); mActions(''); mNotice('');
+  setStep('import', 'idle', '');
+  if (!(await initLmap())) return;
+  if (lrect) lmap.removeLayer(lrect); if (lpin) lmap.removeLayer(lpin);
+  const toLL = (x, z) => proj.inv(x, z);
+  const rectLL = r => [toLL(r.x0, r.z1), toLL(r.x1, r.z0)];
+  const oldR = L.rectangle(rectLL(expO), { color: '#1f1d1a', weight: 2, fillColor: '#1f1d1a', fillOpacity: 0.08, interactive: false }).addTo(lmap);
+  const newR = L.rectangle(rectLL(expO), { color: '#cf4426', weight: 2, dashArray: '6 4', fillOpacity: 0.06, interactive: false }).addTo(lmap);
+  const hIcon = L.divIcon({ className: '', html: '<div class="xh"></div>', iconSize: [16, 16], iconAnchor: [8, 8] });
+  const H4 = {};
+  const place = () => { const N = expN(), mx = (N.x0 + N.x1) / 2, mz = (N.z0 + N.z1) / 2; newR.setBounds(rectLL(N)); const pos = { n: [mx, N.z0], s: [mx, N.z1], e: [N.x1, mz], w: [N.x0, mz] }; for (const k in H4) if (!H4[k]._dragging) H4[k].setLatLng(toLL(...pos[k])); renderExpPanel(); };
+  for (const k of ['n', 'e', 's', 'w']) {
+    const m = L.marker([0, 0], { draggable: true, icon: hIcon, title: { n: '往北', s: '往南', e: '往東', w: '往西' }[k] }).addTo(lmap); H4[k] = m;
+    m.on('dragstart', () => { m._dragging = true; });
+    m.on('drag', e => { const ll = e.target.getLatLng(), [x, z] = proj.fwd(ll.lat, ll.lng); const v = { n: expO.z0 - z, s: z - expO.z1, e: x - expO.x1, w: expO.x0 - x }[k]; expD[k] = clamp(Math.round(v / 10) * 10, 0, XMAX); place(); });
+    m.on('dragend', () => { m._dragging = false; place(); });
+  }
+  expL = [oldR, newR, ...Object.values(H4)]; expPlace = place;
+  setTimeout(() => { lmap.invalidateSize(); place(); lmap.fitBounds(L.latLngBounds(rectLL({ x0: expO.x0 - 120, x1: expO.x1 + 120, z0: expO.z0 - 120, z1: expO.z1 + 120 }))); }, 50);
+}
+let expPlace = () => {};
+function renderExpPanel() {
+  const N = expN(), W0 = expO.x1 - expO.x0, H0 = expO.z1 - expO.z0, W1 = N.x1 - N.x0, H1 = N.z1 - N.z0, addA = W1 * H1 - W0 * H0;
+  $('#xDirs').innerHTML = [['n', '北'], ['e', '東'], ['s', '南'], ['w', '西']].map(([k, t]) => `<div class="xd"><b>${t}</b><button data-xs="${k}" data-dv="-20" aria-label="${t}邊減少">−</button><span>+${expD[k]} m</span><button data-xs="${k}" data-dv="20" aria-label="${t}邊增加">＋</button></div>`).join('');
+  const big = addA > XAREA, none = addA < 1;
+  $('#xSum').innerHTML = `目前約 ${Math.round(W0)} × ${Math.round(H0)} 公尺 → 擴大後約 ${Math.round(W1)} × ${Math.round(H1)} 公尺<br>新增約 ${(addA / 10000).toFixed(1)} 公頃${big ? `<div class="xwarn">一次新增太大（上限約 ${XAREA / 10000} 公頃），請分兩次擴大，資料伺服器比較不會逾時。</div>` : ''}${!big && W1 * H1 > 1e6 ? '<div class="xwarn">整個範圍已超過 1 平方公里，建物一多畫面會變慢，可以考慮只往需要的方向擴大。</div>' : ''}`;
+  $('#xGo').disabled = big || none; $('#xGo').textContent = none ? '先拉大虛線框' : '抓取新範圍的資料';
+}
+$('#mapScreen').addEventListener('click', e => {
+  if (mapMode !== 'expand') return;
+  const t = e.target.closest('[data-xs],[data-xq],[data-xb]'); if (!t) return;
+  if (t.dataset.xb === 'back') { exitExpand(); return; }
+  if (t.dataset.xq != null) { const v = +t.dataset.xq; expD = v ? { n: expD.n + v, e: expD.e + v, s: expD.s + v, w: expD.w + v } : { n: 0, e: 0, s: 0, w: 0 }; for (const k in expD) expD[k] = clamp(expD[k], 0, XMAX); }
+  else { const k = t.dataset.xs; expD[k] = clamp(expD[k] + +t.dataset.dv, 0, XMAX); }
+  expPlace();
+});
+$('#xGo').onclick = async () => {
+  const O = expO, N = expN(), btn = $('#xGo'); btn.disabled = true; mActions('');
+  const st = t => setStep('import', 'wait', t);
+  st('抓取新增範圍的建物與道路');
+  try {
+    const { json } = await fetchStrips(O, N, st); st('整理資料中');
+    const r = mergeExpansion(json, O, N);
+    hist = {}; await flushSave();
+    setStep('import', 'ok', `新增 ${r.added} 棟建物`);
+    exitExpand(); buildStatic(); rebuildAll(); renderAll(); viewAll();
+    toast(`範圍已擴大：新增 ${r.added} 棟建物${r.newRoads ? `、${r.newRoads} 條道路` : ''}${r.est ? `（${r.est} 棟高度為估算）` : ''}${r.skipped ? `。有 ${r.skipped} 棟和你自己畫的房子重疊，保留你的版本` : ''}${r.keptRoad.length ? `。「${r.keptRoad.join('、')}」裡改過的道路沒有更動` : ''}。所有方案都一起擴大了，這次擴大不能用 ⌘Z 復原`, { label: '知道了', fn: () => {} });
+  } catch (e) {
+    console.error(e, e.details);
+    setStep('import', 'fail', e.message || String(e));
+    mActions(`<p>專案沒有任何改變，可以直接重試（資料伺服器滿載時，等一兩分鐘通常就會恢復）。</p><div class="row wrap"><button class="btn pri" data-ma="xretry">重試</button></div>${e.details ? `<details><summary>各伺服器的回應</summary>${e.details.map(d => `<div>${esc(d)}</div>`).join('')}</details>` : ''}`);
+  } finally { if (mapMode === 'expand') renderExpPanel(); else btn.disabled = false; }
+};
+$('#expandBtn').onclick = openExpand;
+
 /* ================= 首頁與專案 ================= */
 async function showHome() {
   peekBase = false; $('#mapScreen').classList.add('hidden'); $('#home').classList.remove('hidden');
@@ -2739,7 +2884,7 @@ async function openProject(id) {
 
 /* ================= 啟動 ================= */
 await DB.open();
-window.__app = { ctl: () => controls, get walk() { return walk; }, get viewMode() { return viewMode; }, groundAt, searchPlaces, overpass, osmToState, get rowSpacing() { return rowSpacing; }, roofRise, get P() { return P; }, get S() { return S; }, get sel() { return sel; }, select, switchScenario, flushSave, DB, wallsOf, peek, exportProject, importBackup, openProject, setViewMode, get mode() { return mode; }, camera: () => cam, canvas };
+window.__app = { ctl: () => controls, mergeExpansion, openExpand, get expD() { return expD; }, set expD(v) { expD = v; }, get walk() { return walk; }, get viewMode() { return viewMode; }, groundAt, searchPlaces, overpass, osmToState, get rowSpacing() { return rowSpacing; }, roofRise, get P() { return P; }, get S() { return S; }, get sel() { return sel; }, select, switchScenario, flushSave, DB, wallsOf, peek, exportProject, importBackup, openProject, setViewMode, get mode() { return mode; }, camera: () => cam, canvas };
 const last = (() => { try { return localStorage.getItem('sr_last'); } catch (e) { return null; } })();
 if (last && await DB.getProject(last)) openProject(last); else showHome();
 }
