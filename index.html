@@ -477,11 +477,11 @@ function cleanPoly(pts) {
 }
 
 /* 把接近直角的外形拉正：回傳 { pts, map(舊牆→新牆), moved(最大位移 m) }；有明顯斜牆時回傳 null */
-function squarePoly(pts, maxDev = 20) {
+function squarePoly(pts, maxDev = 20, fth = null) {
   const n = pts.length; if (n < 4) return null;
   let C = 0, Sn = 0;
   for (let i = 0; i < n; i++) { const [x1, z1] = pts[i], [x2, z2] = pts[(i + 1) % n], L = Math.hypot(x2 - x1, z2 - z1), a = Math.atan2(z2 - z1, x2 - x1); C += L * Math.cos(4 * a); Sn += L * Math.sin(4 * a); }
-  const th = Math.atan2(Sn, C) / 4, c = Math.cos(th), s = Math.sin(th);
+  const th = fth ?? Math.atan2(Sn, C) / 4, c = Math.cos(th), s = Math.sin(th);
   const q = pts.map(([x, z]) => [x * c + z * s, -x * s + z * c]);
   const E = [];
   for (let i = 0; i < n; i++) {
@@ -507,12 +507,56 @@ function squarePoly(pts, maxDev = 20) {
   for (let i = 0; i < m; i++) for (let j = i + 2; j < m; j++) { if (i === 0 && j === m - 1) continue; if (seg(res[i], res[(i + 1) % m], res[j], res[(j + 1) % m])) return null; }
   const map = {}; G.forEach((g, j) => g.es.forEach(i => { map[i] = j; }));
   if (polyArea(res) * polyArea(pts) < 0) return null;
-  return { pts: res, map, moved };
+  return { pts: res, map, moved, th };
 }
 function applySquare(b, r) {
   b.footprint = r.pts; (b.photos || []).forEach(p => { p.wall = r.map[p.wall] ?? 0; });
   if (b.wallStyles) { const o = {}; for (const [k, v] of Object.entries(b.wallStyles)) { const j = r.map[+k]; if (j != null && !(j in o)) o[j] = v; } b.wallStyles = o; }
   if (b.roof) delete b.roof.parts;
+}
+
+function nearestRoadDir(x, z, maxD = 35) {
+  let best = null;
+  for (const r of cur().roads || []) for (let i = 0; i < r.pts.length - 1; i++) {
+    const [ax, az] = r.pts[i], [bx, bz] = r.pts[i + 1], dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz); if (L < 0.5) continue;
+    const t = clamp(((x - ax) * dx + (z - az) * dz) / (L * L), 0, 1), d = Math.hypot(x - ax - dx * t, z - az - dz * t) - r.width / 2 + (r.foot ? 3 : 0);
+    if (!best || d < best.d) best = { d, ang: Math.atan2(dz, dx), name: r.name };
+  }
+  return best && best.d <= maxD ? best : null;
+}
+function segDist(p, a, b) { const dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz || 1e-9, t = clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / L2, 0, 1); return Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dz * t); }
+function touching(a, b) {
+  const A = fpBox(a.footprint), B = fpBox(b.footprint), m = 0.4;
+  if (A.x0 > B.x1 + m || B.x0 > A.x1 + m || A.z0 > B.z1 + m || B.z0 > A.z1 + m) return false;
+  const near = (p, poly) => pip(p[0], p[1], poly) || poly.some((q, i) => segDist(p, q, poly[(i + 1) % poly.length]) < m);
+  return a.footprint.some(p => near(p, b.footprint)) || b.footprint.some(p => near(p, a.footprint));
+}
+function clustersOf(list) {
+  bbCache.clear(); const par = list.map((_, i) => i), f = i => par[i] === i ? i : (par[i] = f(par[i]));
+  for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) if (f(i) !== f(j) && touching(list[i], list[j])) par[f(i)] = f(j);
+  const m = new Map(); list.forEach((b, i) => { const r = f(i); if (!m.has(r)) m.set(r, []); m.get(r).push(b); }); return [...m.values()];
+}
+/* 一組相連的房子一起轉到和最近道路平行，再各自拉正；貼在一起的牆會維持貼齊 */
+function alignGroup(group, maxRot) {
+  let C = 0, Sn = 0, cx = 0, cz = 0, A = 0, rd = null;
+  for (const b of group) {
+    const p = b.footprint, n = p.length;
+    for (let i = 0; i < n; i++) { const [x1, z1] = p[i], [x2, z2] = p[(i + 1) % n], L = Math.hypot(x2 - x1, z2 - z1), a = Math.atan2(z2 - z1, x2 - x1); C += L * Math.cos(4 * a); Sn += L * Math.sin(4 * a); }
+    const ar = Math.abs(polyArea(p)), [bx, bz] = centroid(p); cx += bx * ar; cz += bz * ar; A += ar;
+    const r = nearestRoadDir(bx, bz); if (r && (!rd || r.d < rd.d)) rd = r;
+  }
+  if (!rd) return { err: 'noroad' };
+  cx /= A || 1; cz /= A || 1;
+  const th = Math.atan2(Sn, C) / 4, Q = Math.PI / 2; let d = (((rd.ang - th) % Q) + Q * 5) % Q; if (d > Q / 2) d -= Q;
+  const deg = d * 180 / Math.PI; if (Math.abs(d) > maxRot * Math.PI / 180) return { err: 'far', deg };
+  const c = Math.cos(d), s = Math.sin(d), out = [];
+  for (const b of group) {
+    const rot = b.footprint.map(([x, z]) => [cx + (x - cx) * c - (z - cz) * s, cz + (x - cx) * s + (z - cz) * c]);
+    let r = squarePoly(rot, 25, rd.ang);
+    if (!r) { const map = {}; rot.forEach((_, i) => { map[i] = i; }); r = { pts: rot.map(q => [+q[0].toFixed(2), +q[1].toFixed(2)]), map, moved: 0 }; }
+    out.push([b, r]);
+  }
+  return { list: out, deg, road: rd };
 }
 function wallsOf(b) {
   const p = b.footprint, n = p.length, out = [];
@@ -825,10 +869,82 @@ function buildBuilding(b) {
   const rg = new THREE.ShapeGeometry(shape); rg.rotateX(-Math.PI / 2); rg.translate(0, h, 0);
   const roof = new THREE.Mesh(rg, stdMat(b.roofColor || DEFAULT_ROOF, { side: THREE.DoubleSide })); roof.castShadow = roof.receiveShadow = true; roof.userData = { type: 'building', id: b.id }; g.add(roof);
   if (b.roof && b.roof.type !== 'flat') g.add(buildRoof(b, h, col));
+  facadeOn(g, b, ws, h, gh);
   const ep = []; pts.forEach((a, i) => { const c = pts[(i + 1) % n]; ep.push(a[0], h, a[1], c[0], h, c[1], a[0], 0, a[1], a[0], h, a[1]); });
   const eg = new THREE.BufferGeometry(); eg.setAttribute('position', new THREE.Float32BufferAttribute(ep, 3));
   const lines = new THREE.LineSegments(eg, edgeMat); lines.raycast = () => {}; g.add(lines);
   return g;
+}
+
+/* ---------- 立面：樓層線、窗戶、陽台、鐵窗 ---------- */
+const FACADES = { none: '無', lines: '樓層線', windows: '窗戶', balcony: '窗＋陽台', grille: '窗＋鐵窗' };
+let grilleTex = null;
+function getGrille() {
+  if (grilleTex) return grilleTex;
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 8, 64); g.fillRect(0, 0, 64, 6);
+  grilleTex = new THREE.CanvasTexture(c); grilleTex.wrapS = grilleTex.wrapT = THREE.RepeatWrapping; return grilleTex;
+}
+const bbCache = new Map();
+function fpBox(p) { let e = bbCache.get(p); if (!e) { e = { x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9 }; for (const [x, z] of p) { e.x0 = Math.min(e.x0, x); e.x1 = Math.max(e.x1, x); e.z0 = Math.min(e.z0, z); e.z1 = Math.max(e.z1, z); } bbCache.set(p, e); } return e; }
+function blockedAt(b, x, z) { for (const o of cur().buildings) { if (o === b) continue; const e = fpBox(o.footprint); if (x < e.x0 || x > e.x1 || z < e.z0 || z > e.z1) continue; if (pip(x, z, o.footprint)) return true; } return false; }
+function roadGap(x, z) { let best = Infinity; for (const r of cur().roads || []) { if (r.foot) continue; const pr = roadProject(r, x, z); if (pr) best = Math.min(best, pr.d - r.width / 2); } return best; }
+function facadeOn(g, b, ws, h, gh) {
+  const f = b.facade?.type; if (!f || f === 'none') return;
+  const lv = Math.max(1, Math.round(b.levels || h / FLOOR)); if (lv < 2 || h < gh + 1.5) return;
+  const fh = (h - gh) / (lv - 1), glassB = b.material === 'glass';
+  const G = { glass: [], frame: [], band: [], slab: [], para: [], rail: [], grille: [], gtop: [] };
+  const up = new THREE.Vector3(0, 1, 0);
+  const free = ws.map((w, i) => { const s = w.len / 2; return w.len >= 1.6 && !blockedAt(b, w.L[0] + (w.R[0] - w.L[0]) / 2 + w.n[0] * 0.6, w.L[1] + (w.R[1] - w.L[1]) / 2 + w.n[1] * 0.6); });
+  let front = new Set();
+  if (f === 'balcony' || f === 'grille') {
+    ws.forEach((w, i) => { if (!free[i] || w.len < 2.5) return; const mx = (w.L[0] + w.R[0]) / 2 + w.n[0] * 1.5, mz = (w.L[1] + w.R[1]) / 2 + w.n[1] * 1.5; if (roadGap(mx, mz) < 7) front.add(i); });
+    if (!front.size) { let bi = -1, bl = 0; ws.forEach((w, i) => { if (free[i] && w.len > bl) { bl = w.len; bi = i; } }); if (bi >= 0) front.add(bi); }
+  }
+  ws.forEach((w, i) => {
+    if (!free[i]) return;
+    const [lx, lz] = w.L, ux = (w.R[0] - lx) / w.len, uz = (w.R[1] - lz) / w.len, [nx, nz] = w.n;
+    const nv = new THREE.Vector3(nx, 0, nz), xa = new THREE.Vector3().crossVectors(up, nv).normalize();
+    const put = (arr, geo, s, y, o, dx = 0) => { geo.translate(dx, 0, 0); geo.applyMatrix4(new THREE.Matrix4().makeBasis(xa, up, nv).setPosition(lx + ux * s + nx * o, y, lz + uz * s + nz * o)); arr.push(geo); };
+    const box = (arr, a, b0, c, s, y, o, dx = 0) => put(arr, new THREE.BoxGeometry(a, b0, c), s, y, o, dx);
+    const plane = (arr, a, b0, s, y, o, dx, side) => { const geo = new THREE.PlaneGeometry(a, b0); const uv = geo.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * a / 0.13, uv.getY(k) * b0 / 0.5); if (side) geo.rotateY(Math.PI / 2); put(arr, geo, s, y, o, dx); };
+    for (let k = 1; k < lv; k++) box(G.band, w.len + 0.04, 0.14, 0.08, w.len / 2, gh + (k - 1) * fh, 0.03);
+    const photoAll = (b.photos || []).some(p => p.wall === i && p.visible !== false && p.mode !== 'ground');
+    if (f === 'lines' || glassB || photoAll || w.len < 2.2) return;
+    const nW = Math.max(1, Math.floor((w.len - 0.8) / 3)), sp = w.len / nW, ww = Math.min(1.5, sp - 0.7), wh = Math.min(1.45, fh - 1.0);
+    if (ww < 0.5 || wh < 0.5) return;
+    const xs = []; for (let j = 0; j < nW; j++) { const s0 = sp * (j + 0.5); if (!blockedAt(b, lx + ux * s0 + nx * 0.6, lz + uz * s0 + nz * 0.6)) xs.push(s0); }
+    const isFront = front.has(i);
+    for (let k = 1; k < lv; k++) {
+      const y0 = gh + (k - 1) * fh, cy = y0 + Math.min(0.95, fh * 0.3) + wh / 2;
+      for (const s0 of xs) {
+        box(G.frame, ww + 0.16, wh + 0.16, 0.05, s0, cy, 0.02);
+        box(G.glass, ww, wh, 0.04, s0, cy, 0.035);
+        if (f === 'grille' && isFront) {
+          const gw = ww + 0.3, gH = wh + 0.3, d = 0.4;
+          plane(G.grille, gw, gH, s0, cy, d, 0, false);
+          plane(G.grille, d, gH, s0, cy, d / 2, -gw / 2, true); plane(G.grille, d, gH, s0, cy, d / 2, gw / 2, true);
+          box(G.gtop, gw + 0.1, 0.05, d + 0.08, s0, cy + gH / 2 + 0.03, d / 2);
+        }
+      }
+      if (f === 'balcony' && isFront && w.len >= 3) {
+        const span = w.len - 0.6, mid = w.len / 2;
+        box(G.slab, span, 0.14, 1.0, mid, y0 + 0.07, 0.5);
+        box(G.para, span, 0.95, 0.08, mid, y0 + 0.6, 0.96);
+        box(G.para, 0.08, 0.95, 0.9, mid, y0 + 0.6, 0.5, -span / 2 + 0.04); box(G.para, 0.08, 0.95, 0.9, mid, y0 + 0.6, 0.5, span / 2 - 0.04);
+        box(G.rail, span, 0.05, 0.1, mid, y0 + 1.12, 0.96);
+      }
+    }
+  });
+  const wc = new THREE.Color(b.color || DEFAULT_WALL), dk = m => '#' + wc.clone().multiplyScalar(m).getHexString();
+  const M = { glass: stdMat('#3f5361', { roughness: 0.25, metalness: 0.3 }), frame: stdMat('#ece8e0'), band: stdMat(dk(0.84)), slab: stdMat('#d6d1c7'), para: stdMat(dk(0.93)), rail: stdMat('#4a4d50'), gtop: stdMat('#8c9398'),
+    grille: stdMat('#4b5156', { map: getGrille(), alphaTest: 0.5, side: THREE.DoubleSide }) };
+  for (const [k, arr] of Object.entries(G)) {
+    if (!arr.length) continue;
+    const m = new THREE.Mesh(mergeGeometries(arr), M[k]); arr.forEach(x => x.dispose());
+    m.castShadow = k === 'slab' || k === 'para' || k === 'gtop'; m.receiveShadow = true;
+    if (k === 'slab' || k === 'para' || k === 'rail') m.userData = { type: 'building', id: b.id }; else m.raycast = () => {};
+    g.add(m);
+  }
 }
 /* ---------- 坡屋頂 ---------- */
 function obb(pts, rot) {
@@ -1031,8 +1147,9 @@ function photoMesh(b, w, i, h, p, e, k) {
   const mat = new THREE.MeshStandardMaterial({ map: e.tex, transparent: op < 1, opacity: op, roughness: 0.85, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 - k, polygonOffsetUnits: -4 });
   const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; m.userData = { type: 'building', id: b.id, wall: i, photo: p.id, ownMat: true }; return m;
 }
-function rebuildBuildings() { for (const g of bObjs.values()) { gBuild.remove(g); disposeObj(g); } bObjs.clear(); for (const b of cur().buildings) { const g = buildBuilding(b); bObjs.set(b.id, g); gBuild.add(g); } }
+function rebuildBuildings() { bbCache.clear(); for (const g of bObjs.values()) { gBuild.remove(g); disposeObj(g); } bObjs.clear(); for (const b of cur().buildings) { const g = buildBuilding(b); bObjs.set(b.id, g); gBuild.add(g); } }
 function rebuildBuilding(id) {
+  bbCache.clear();
   const old = bObjs.get(id); if (old) { gBuild.remove(old); disposeObj(old); bObjs.delete(id); }
   const b = cur().buildings.find(x => x.id === id); if (!b) return;
   const g = buildBuilding(b); bObjs.set(id, g); gBuild.add(g);
@@ -1431,11 +1548,11 @@ function renderHint() {
   else if (mode.type === 'row') t = !mode.a ? '在俯視圖點這一列的起點' : !mode.b ? '再點終點；移動滑鼠可以預覽數量和朝向' : '調整間距和朝向，確認後放置（整排可以一次復原）';
   else if (mode.type === 'pin') t = '點一下要釘這則靈感的位置';
   else if (mode.type === 'roofbrush') t = '點每一棟要套用的建物，全部點完按上方「完成」；外牆和店面照片都會保留';
-  else if (sel?.type === 'building' && sel.wall == null) t = '點這棟樓的某一面牆來貼照片；拖曳屋頂上方的黑色菱形可以加減樓層';
-  else if (sel?.type === 'building') t = '右側上傳照片到這面牆；拖曳屋頂上方的黑色菱形可以加減樓層';
-  else if (sel?.type === 'prop') t = '拖曳物件移動；R 鍵旋轉；Delete 刪除；Ctrl+D 複製';
-  else if (sel?.type === 'zone') t = '拖曳區域移動；拖曳紅點改形狀，拖曳白點新增轉角，雙擊紅點刪除';
-  else if (sel?.type === 'road') t = '拖曳道路移動；拖曳紅點改路線，拖曳白點加轉折，雙擊紅點刪除';
+  else if (sel?.type === 'building' && sel.wall == null) t = '點一面牆貼照片・拖曳黑色菱形加減樓層・方向鍵移動（Shift 快、Alt 微調）・Q／E 旋轉';
+  else if (sel?.type === 'building') t = '右側上傳照片到這面牆・方向鍵移動（Shift 快、Alt 微調）・Q／E 旋轉';
+  else if (sel?.type === 'prop') t = '拖曳或方向鍵移動（Shift 快、Alt 微調）・Q／E 或 R 旋轉・Delete 刪除・Ctrl+D 複製';
+  else if (sel?.type === 'zone') t = '拖曳或方向鍵移動區域；拖曳紅點改形狀，拖曳白點新增轉角，雙擊紅點刪除';
+  else if (sel?.type === 'road') t = '拖曳或方向鍵移動道路；拖曳紅點改路線，拖曳白點加轉折，雙擊紅點刪除';
   else if (sel?.type === 'insp') t = '拖曳圖釘可以換位置';
   else t = viewMode === '3d' ? '點畫面上的東西就能修改　左鍵拖曳旋轉・右鍵拖曳平移・滾輪或 ⌘＋／⌘－ 縮放' : '點畫面上的東西就能修改　拖曳平移・滾輪或 ⌘＋／⌘－ 縮放';
   el.textContent = t;
@@ -1741,6 +1858,43 @@ function finishDraw() {
 }
 
 /* ================= 鍵盤 ================= */
+
+/* ---------- 方向鍵移動、Q／E 旋轉選取的物件 ---------- */
+let nudgeT = 0, nudgeToastT = 0;
+function nudgeSel(e) {
+  if (!sel || peekBase || !['building', 'prop', 'zone', 'road'].includes(sel.type)) return false;
+  const st = S.state, k = e.key, arrow = k.startsWith('Arrow'), rotK = k.toLowerCase() === 'q' || k.toLowerCase() === 'e';
+  if (!arrow && !(rotK && (sel.type === 'building' || sel.type === 'prop'))) return false;
+  const obj = sel.type === 'building' ? st.buildings.find(q => q.id === sel.id) : sel.type === 'prop' ? st.props.find(q => q.id === sel.id) : sel.type === 'zone' ? st.zones.find(q => q.id === sel.id) : (st.roads || []).find(q => q.id === sel.id);
+  if (!obj) return false;
+  e.preventDefault();
+  const now = performance.now(); if (now - nudgeT > 900) commit(); nudgeT = now;
+  if (arrow) {
+    const step = e.shiftKey ? 2 : e.altKey ? 0.1 : 0.5;
+    // 依目前視角決定「上」是哪個方向
+    const fw = new THREE.Vector3(); cam.getWorldDirection(fw); fw.y = 0;
+    if (fw.lengthSq() < 1e-4 || viewMode === 'top') fw.set(0, 0, -1); else fw.normalize();
+    if (viewMode === 'top') { const up = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion); up.y = 0; if (up.lengthSq() > 1e-4) fw.copy(up.normalize()); }
+    const rt = new THREE.Vector3(-fw.z, 0, fw.x);
+    const v = k === 'ArrowUp' ? fw : k === 'ArrowDown' ? fw.clone().negate() : k === 'ArrowRight' ? rt : rt.clone().negate();
+    const dx = v.x * step, dz = v.z * step, mv = pts => pts.forEach(p => { p[0] = +(p[0] + dx).toFixed(2); p[1] = +(p[1] + dz).toFixed(2); });
+    if (sel.type === 'building') { mv(obj.footprint); rebuildBuilding(obj.id); markSync(obj.id, 'shape'); }
+    else if (sel.type === 'prop') { obj.x = +(obj.x + dx).toFixed(2); obj.z = +(obj.z + dz).toFixed(2); rebuildProp(obj.id); }
+    else if (sel.type === 'zone') { mv(obj.pts); delete obj.gen; rebuildZones(); rebuildProps(); }
+    else { mv(obj.pts); rebuildRoads(); }
+  } else {
+    const deg = (k.toLowerCase() === 'e' ? 1 : -1) * (e.shiftKey ? 15 : e.altKey ? 0.5 : 2);
+    if (sel.type === 'prop') { obj.rot = (((obj.rot || 0) + deg) % 360 + 360) % 360; rebuildProp(obj.id); }
+    else {
+      const [cx, cz] = centroid(obj.footprint), a = deg * Math.PI / 180, c = Math.cos(a), s2 = Math.sin(a);
+      obj.footprint = obj.footprint.map(([x, z]) => [+(cx + (x - cx) * c - (z - cz) * s2).toFixed(2), +(cz + (x - cx) * s2 + (z - cz) * c).toFixed(2)]);
+      if (obj.roof) delete obj.roof.parts; rebuildBuilding(obj.id); markSync(obj.id, 'shape');
+    }
+  }
+  updateHelpers(); scheduleSave(); updUndo();
+  clearTimeout(nudgeToastT); nudgeToastT = setTimeout(() => renderRight(), 300);
+  return true;
+}
 addEventListener('keydown', e => {
   if (!P || !$('#home').classList.contains('hidden') || !$('#mapScreen').classList.contains('hidden') || !$('#modal').classList.contains('hidden')) { if (e.key === 'Escape') closeModal(); return; }
   const inField = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName);
@@ -1760,6 +1914,7 @@ addEventListener('keydown', e => {
   if (!inField && !mod && e.key === '-') { zoomBy(1.43); return; }
   if (!inField && !mod && e.key.toLowerCase() === 'f') { focusSel(); return; }
   if (inField) return;
+  if (mode.type === 'select' && !mod && nudgeSel(e)) return;
   if (e.key === 'Escape') { if (mode.type === 'row') endRow(false); else if (mode.type !== 'select') setMode({ type: 'select' }); else select(null); }
   else if (e.key === 'Enter' && mode.type === 'draw') finishDraw();
   else if (e.key === 'Backspace' && mode.type === 'draw') { e.preventDefault(); mode.pts.pop(); updateHelpers(); }
@@ -2098,12 +2253,18 @@ function buildingHTML() {
   <section class="sec"><h3>這面牆的照片</h3>${wall}</section>
   <section class="sec"><h3>屋頂${S.isBase ? '' : '（只影響這個方案）'}</h3>${roofHTML(b)}</section>
   <section class="sec"><h3>外牆${S.isBase ? '' : '（只影響這個方案）'}</h3>${wallStyleHTML(b)}</section>
+  <section class="sec"><h3>窗戶與陽台${S.isBase ? '' : '（只影響這個方案）'}</h3>
+    <div class="seg" style="flex-wrap:wrap">${Object.entries(FACADES).map(([k, t]) => `<button data-act="facade" data-k="${k}" class="${(b.facade?.type || 'none') === k ? 'on' : ''}">${t}</button>`).join('')}</div>
+    <p class="tip" style="margin-top:8px">一樓留給店面，二樓以上每層一排窗，一眼就數得出幾樓。樓層數不對時，拖曳屋頂上的黑色菱形調整。陽台和鐵窗只加在面向道路的那面；貼著隔壁的牆不會開窗。</p>
+    <button class="btn" data-act="facadeAll">整個方案都套用「${FACADES[b.facade?.type || 'none']}」</button>
+  </section>
   <section class="sec"><h3>尺寸與位置</h3>
     <label class="f" style="margin-bottom:8px">名稱<input type="text" data-bk="name" value="${esc(b.name || '')}" placeholder="例如：轉角早餐店"></label>
     <div class="grid2"><label class="f">樓層<input type="number" min="1" max="120" step="1" data-bk="levels" value="${b.levels || Math.max(1, Math.round(b.height / FLOOR))}"></label><label class="f">牆高（公尺）<input type="number" min="1" max="500" step="0.1" data-bk="height" value="${fmt(b.height)}" id="hInput"></label></div>
     <label class="chk tiny"><input type="checkbox" data-bk="heightEstimated" ${b.heightEstimated ? 'checked' : ''}> 這個高度是估算的</label>
     <div class="row wrap"><button class="btn ${outlineEdit ? 'on' : ''}" data-act="outline">${outlineEdit ? '完成移動與外框' : '移動與外框'}</button><button class="btn" data-act="dupB">複製這棟</button></div>
-    <div class="row wrap" style="margin-top:6px"><button class="btn" data-act="square" title="把接近直角的轉角改成 90°，屋頂就會貼齊">拉正外形</button><button class="btn" data-act="squareAll">整個方案的房子都拉正</button></div>
+    <div class="row wrap" style="margin-top:6px"><button class="btn" data-act="square" title="把接近直角的轉角改成 90°，屋頂就會貼齊">拉正外形</button><button class="btn" data-act="alignRoad" title="轉到和最近的道路平行，並拉正">對齊道路</button></div>
+    <div class="row wrap" style="margin-top:6px"><button class="btn" data-act="squareAll">整個方案：拉正＋對齊道路</button></div>
     ${outlineEdit ? '<p class="tip" style="margin-top:8px">直接拖曳這棟樓可以整棟移動；拖曳紅點移動轉角，拖曳白點新增轉角，雙擊紅點刪除。</p>' : ''}
     ${c ? `<p style="margin:8px 0 0"><a class="lnk" href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${c[0].toFixed(6)},${c[1].toFixed(6)}" target="_blank" rel="noopener">查看現況（街景）↗</a></p>` : ''}
     ${b.osmId ? `<p class="attr" style="margin-top:8px">資料來源：<a href="https://www.openstreetmap.org/${esc(b.osmId)}" target="_blank" rel="noopener">OSM ${esc(b.osmId)}</a></p>` : ''}
@@ -2271,11 +2432,25 @@ async function rightAct(a, t) {
     else if (r.moved < 0.05) toast('這棟已經是正的了');
     else { commit(); applySquare(b, r); if (sel.wall != null) sel.wall = r.map[sel.wall] ?? null; reB(); markSync(b.id, 'shape'); toast(`已拉正，轉角最多移動 ${fmt(r.moved)} 公尺`); }
   }
-  else if (a === 'squareAll') {
-    const list = st.buildings.map(q => [q, squarePoly(q.footprint, 20)]).filter(([, r]) => r && r.moved >= 0.05 && r.moved <= 3);
-    if (!list.length) toast('沒有需要拉正的房子');
-    else { commit(); list.forEach(([q, r]) => { applySquare(q, r); markSync(q.id, 'shape'); }); if (sel.wall != null) sel.wall = null; rebuildBuildings(); changed({ right: true }); toast(`已拉正 ${list.length} 棟。斜得比較多或形狀特殊的房子沒有動，可以個別按「拉正外形」。按 ⌘Z 可以全部復原`, { label: '知道了', fn: () => {} }); }
+  else if (a === 'alignRoad') {
+    const grp = clustersOf(st.buildings).find(gq => gq.includes(b)), r = alignGroup(grp, 35);
+    if (r.err === 'noroad') toast('附近 35 公尺內找不到道路');
+    else if (r.err === 'far') toast(`和最近的道路差了 ${Math.abs(r.deg).toFixed(0)}°，太多了，可能不是同一個方向。可以用「移動與外框」手動調整`);
+    else if (Math.abs(r.deg) < 0.2 && r.list.every(([, q]) => q.moved < 0.05)) toast('這棟已經和道路平行了');
+    else { commit(); r.list.forEach(([q, rr]) => { applySquare(q, rr); markSync(q.id, 'shape'); }); const me = r.list.find(([q]) => q === b)[1]; if (sel.wall != null) sel.wall = me.map[sel.wall] ?? null; if (grp.length > 1) rebuildBuildings(); else rebuildBuilding(b.id); changed({ right: true }); toast(`已對齊${r.road.name ? '「' + r.road.name + '」' : '最近的道路'}，轉了 ${Math.abs(r.deg).toFixed(1)}°${grp.length > 1 ? `。和它相連的 ${grp.length - 1} 棟也一起轉，牆才會繼續貼齊` : ''}`); }
   }
+  else if (a === 'squareAll') {
+    let nA = 0, nS = 0; const list = [];
+    for (const grp of clustersOf(st.buildings)) {
+      const al = alignGroup(grp, 15);
+      if (al.list) { const ch = al.list.filter(([, q]) => Math.abs(al.deg) >= 0.2 || q.moved >= 0.05); list.push(...ch); nA += ch.length; continue; }
+      for (const q of grp) { const sq = squarePoly(q.footprint, 20); if (sq && sq.moved >= 0.05 && sq.moved <= 3) { list.push([q, sq]); nS++; } }
+    }
+    if (!list.length) toast('沒有需要調整的房子');
+    else { commit(); list.forEach(([q, r]) => { applySquare(q, r); markSync(q.id, 'shape'); }); if (sel.wall != null) sel.wall = null; rebuildBuildings(); changed({ right: true }); toast(`已調整 ${list.length} 棟：${nA} 棟對齊道路${nS ? `、${nS} 棟只拉正` : ''}。離道路太遠、角度差太多或形狀特殊的沒有動。按 ⌘Z 可以全部復原`, { label: '知道了', fn: () => {} }); }
+  }
+  else if (a === 'facade') { commit(); b.facade = { type: t.dataset.k }; reB(); }
+  else if (a === 'facadeAll') { const tp = b.facade?.type || 'none'; commit(); st.buildings.forEach(q => { q.facade = { type: tp }; }); rebuildBuildings(); changed({ right: true }); toast(`這個方案的 ${st.buildings.length} 棟都套用了「${FACADES[tp]}」，按 ⌘Z 可以復原`); }
   else if (a === 'dupB' || a === 'pdup' || a === 'zdup' || a === 'rdup') duplicateSel();
   else if (a === 'delB' || a === 'pdel' || a === 'zdel' || a === 'rdel') deleteSel();
   else if (a === 'row') { const p = st.props.find(q => q.id === sel.id); startRow(p); }
@@ -2937,7 +3112,7 @@ async function openProject(id) {
 
 /* ================= 啟動 ================= */
 await DB.open();
-window.__app = { squarePoly, ctl: () => controls, mergeExpansion, openExpand, get expD() { return expD; }, set expD(v) { expD = v; }, get walk() { return walk; }, get viewMode() { return viewMode; }, groundAt, searchPlaces, overpass, osmToState, get rowSpacing() { return rowSpacing; }, roofRise, get P() { return P; }, get S() { return S; }, get sel() { return sel; }, select, switchScenario, flushSave, DB, wallsOf, peek, exportProject, importBackup, openProject, setViewMode, get mode() { return mode; }, camera: () => cam, canvas };
+window.__app = { clustersOf, alignGroup, squarePoly, ctl: () => controls, mergeExpansion, openExpand, get expD() { return expD; }, set expD(v) { expD = v; }, get walk() { return walk; }, get viewMode() { return viewMode; }, groundAt, searchPlaces, overpass, osmToState, get rowSpacing() { return rowSpacing; }, roofRise, get P() { return P; }, get S() { return S; }, get sel() { return sel; }, select, switchScenario, flushSave, DB, wallsOf, peek, exportProject, importBackup, openProject, setViewMode, get mode() { return mode; }, camera: () => cam, canvas };
 const last = (() => { try { return localStorage.getItem('sr_last'); } catch (e) { return null; } })();
 if (last && await DB.getProject(last)) openProject(last); else showHome();
 }
