@@ -59,12 +59,13 @@ label.rng{display:grid;grid-template-columns:62px 1fr;gap:8px;align-items:center
 
 <style>
 #top{height:54px;display:flex;align-items:center;gap:10px;padding:0 12px;background:var(--paper);border-bottom:1px solid var(--line);position:relative;z-index:5}
-.logo{border:0;background:none;font-weight:700;font-size:15px;cursor:pointer;display:flex;align-items:center;gap:8px;padding:4px 6px;white-space:nowrap}
+.logo{border:0;background:none;font-weight:700;font-size:15px;cursor:pointer;display:flex;align-items:center;gap:8px;padding:4px;border-radius:8px;white-space:nowrap}.logo:hover{background:var(--line)}
 .logo svg{flex:none}
-.pname{max-width:200px;border:1px solid transparent!important;background:transparent!important;font-weight:500}
+.pname{field-sizing:content;max-width:260px;min-width:60px;border:1px solid transparent!important;background:transparent!important;font-weight:500}
 .pname:hover,.pname:focus{border-color:var(--line)!important;background:#fff!important}
 .scsel{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mute);white-space:nowrap}
-.scsel select{width:auto;min-width:130px;color:var(--ink)}
+.scsel select{width:auto;min-width:0;max-width:118px;color:var(--ink)}
+@media(max-width:1360px){#top{gap:6px}#top .btn{padding:6px 9px}.pname{max-width:170px}}
 .grow{flex:1}
 .ibtn{width:36px;padding:0;font-size:17px}
 .menu{position:relative}
@@ -80,20 +81,19 @@ label.rng{display:grid;grid-template-columns:62px 1fr;gap:8px;align-items:center
 #peekBtn.active{background:var(--ink);color:#fff}
 </style>
 <header id="top">
-  <button class="logo" id="homeBtn" title="回到首頁">
+  <button class="logo" id="homeBtn" title="回到首頁（如果這條街可以重來）" aria-label="回到首頁">
     <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x="1" y="15" width="24" height="10" rx="2" fill="#d8cfbf"/><path d="M4 15V7l5-3 5 3v8zM15 15V10h7v5z" fill="#fff" stroke="#1f1d1a" stroke-width="1.3"/><circle cx="19" cy="7" r="3" fill="#cf4426"/></svg>
-    <span>如果這條街可以重來</span>
   </button>
   <input id="pname" class="pname" type="text" aria-label="專案名稱">
-  <label class="scsel">方案 <select id="scSelect" aria-label="目前方案"></select></label>
+  <label class="scsel" title="切換方案"><select id="scSelect" aria-label="目前方案"></select></label>
   <button id="dupTop" class="btn" title="把目前方案複製成一個新方案，並切過去">複製</button>
   <button id="peekBtn" class="btn" title="點一下看原始街區，再點一下回到我的方案（也可按住 C 鍵暫看）">對照</button>
   <div class="grow"></div>
   <button id="undoBtn" class="btn ibtn" title="復原（Ctrl+Z）" aria-label="復原">↶</button>
   <button id="redoBtn" class="btn ibtn" title="重做（Ctrl+Shift+Z）" aria-label="重做">↷</button>
-  <div class="seg" id="viewSeg"><button data-v="3d" class="on">3D 斜視</button><button data-v="top">俯視</button><button data-v="walk" title="點一下地面，站到那裡用行人高度看">走到街上</button></div>
-  <button id="estBtn" class="btn" title="把高度為估算的建物標成黃色">標示估算</button>
-  <button id="expandBtn" class="btn hidden" title="往外多抓一圈 OpenStreetMap 資料，改造都會保留">擴大範圍</button>
+  <div class="seg" id="viewSeg"><button data-v="3d" class="on" title="3D 斜視角">斜視</button><button data-v="top">俯視</button><button data-v="walk" title="走到街上：點一下地面，站到那裡用行人高度看">步行</button></div>
+  <button id="estBtn" class="btn" title="標示估算：把高度為估算的建物標成黃色">估算</button>
+  <button id="expandBtn" class="btn hidden" title="擴大範圍：往外多抓一圈 OpenStreetMap 資料，改造都會保留">擴大</button>
   <div class="menu">
     <button id="lightBtn" class="btn" title="調整太陽方向與時段">光線</button>
     <div id="lightPop" class="pop hidden lp">
@@ -104,14 +104,15 @@ label.rng{display:grid;grid-template-columns:62px 1fr;gap:8px;align-items:center
     </div>
   </div>
   <div class="menu">
-    <button id="exportBtn" class="btn">匯出／匯入 ▾</button>
+    <button id="exportBtn" class="btn" title="匯出／匯入備份、輸出圖片">檔案 ▾</button>
     <div id="exportMenu" class="pop hidden">
       <button data-e="backup">匯出完整備份（含照片）</button>
       <button data-e="import">匯入備份檔…</button>
       <button data-e="png">輸出目前視角圖片（PNG）</button>
+      <div class="tiny" style="padding:6px 10px 2px;color:var(--mute)">內容會自動存在這台電腦的瀏覽器</div>
     </div>
   </div>
-  <span id="saveState" class="tiny"></span>
+  <span id="saveState" class="tiny" style="color:#b5452f;white-space:nowrap" title="這個瀏覽器沒有成功存檔，請記得匯出備份"></span>
   <button id="tglL" class="btn mob">工具</button>
   <button id="tglR" class="btn mob">設定</button>
 </header>
@@ -473,6 +474,45 @@ function cleanPoly(pts) {
   for (const q of pts) { const l = out[out.length - 1]; if (!l || Math.hypot(q[0] - l[0], q[1] - l[1]) > 0.08) out.push([+q[0].toFixed(2), +q[1].toFixed(2)]); }
   while (out.length > 2 && Math.hypot(out[0][0] - out[out.length - 1][0], out[0][1] - out[out.length - 1][1]) < 0.08) out.pop();
   return out;
+}
+
+/* 把接近直角的外形拉正：回傳 { pts, map(舊牆→新牆), moved(最大位移 m) }；有明顯斜牆時回傳 null */
+function squarePoly(pts, maxDev = 20) {
+  const n = pts.length; if (n < 4) return null;
+  let C = 0, Sn = 0;
+  for (let i = 0; i < n; i++) { const [x1, z1] = pts[i], [x2, z2] = pts[(i + 1) % n], L = Math.hypot(x2 - x1, z2 - z1), a = Math.atan2(z2 - z1, x2 - x1); C += L * Math.cos(4 * a); Sn += L * Math.sin(4 * a); }
+  const th = Math.atan2(Sn, C) / 4, c = Math.cos(th), s = Math.sin(th);
+  const q = pts.map(([x, z]) => [x * c + z * s, -x * s + z * c]);
+  const E = [];
+  for (let i = 0; i < n; i++) {
+    const [x1, z1] = q[i], [x2, z2] = q[(i + 1) % n], dx = x2 - x1, dz = z2 - z1, L = Math.hypot(dx, dz), ang = Math.atan2(Math.abs(dz), Math.abs(dx)) * 180 / Math.PI;
+    const H = ang <= 45, dev = H ? ang : 90 - ang;
+    if (L >= 0.6 && dev > maxDev) return null;
+    E.push({ i, L, H: L < 0.6 ? null : H, a: q[i], b: q[(i + 1) % n] });
+  }
+  if (E.every(e => e.H === null)) return null;
+  for (let k = 0; k < n; k++) if (E[k].H === null) { let j = k; do { j = (j - 1 + n) % n; } while (E[j].H === null); E[k].H = E[j].H; }
+  let st = E.findIndex((e, k) => e.H !== E[(k - 1 + n) % n].H); if (st < 0) return null;
+  const G = [];
+  for (let t = 0; t < n; t++) { const e = E[(st + t) % n]; if (!G.length || G[G.length - 1].H !== e.H) G.push({ H: e.H, es: [], w: 0, v: 0 }); const g = G[G.length - 1], w = Math.max(e.L, 0.01); g.es.push(e.i); g.w += w; g.v += w * (e.H ? (e.a[1] + e.b[1]) / 2 : (e.a[0] + e.b[0]) / 2); }
+  if (G.length < 4 || G.length % 2) return null;
+  G.forEach(g => g.v /= g.w);
+  const m = G.length, out = [];
+  for (let j = 0; j < m; j++) { const a = G[(j - 1 + m) % m], b = G[j]; out.push(a.H ? [b.v, a.v] : [a.v, b.v]); }
+  let moved = 0; G.forEach(g => g.es.forEach(i => { for (const v of [q[i], q[(i + 1) % n]]) moved = Math.max(moved, Math.abs((g.H ? v[1] : v[0]) - g.v)); }));
+  const res = out.map(([x, z]) => [+(x * c - z * s).toFixed(2), +(x * s + z * c).toFixed(2)]);
+  for (let j = 0; j < m; j++) { const a = res[j], b = res[(j + 1) % m]; if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.3) return null; }
+  const A0 = Math.abs(polyArea(pts)), A1 = Math.abs(polyArea(res)); if (A1 < A0 * 0.8 || A1 > A0 * 1.25) return null;
+  const seg = (p1, p2, p3, p4) => { const d = (a, b, c2) => (b[0] - a[0]) * (c2[1] - a[1]) - (b[1] - a[1]) * (c2[0] - a[0]); return d(p1, p2, p3) * d(p1, p2, p4) < 0 && d(p3, p4, p1) * d(p3, p4, p2) < 0; };
+  for (let i = 0; i < m; i++) for (let j = i + 2; j < m; j++) { if (i === 0 && j === m - 1) continue; if (seg(res[i], res[(i + 1) % m], res[j], res[(j + 1) % m])) return null; }
+  const map = {}; G.forEach((g, j) => g.es.forEach(i => { map[i] = j; }));
+  if (polyArea(res) * polyArea(pts) < 0) return null;
+  return { pts: res, map, moved };
+}
+function applySquare(b, r) {
+  b.footprint = r.pts; (b.photos || []).forEach(p => { p.wall = r.map[p.wall] ?? 0; });
+  if (b.wallStyles) { const o = {}; for (const [k, v] of Object.entries(b.wallStyles)) { const j = r.map[+k]; if (j != null && !(j in o)) o[j] = v; } b.wallStyles = o; }
+  if (b.roof) delete b.roof.parts;
 }
 function wallsOf(b) {
   const p = b.footprint, n = p.length, out = [];
@@ -1284,11 +1324,11 @@ requestAnimationFrame(loop);
 
 /* ================= 存檔與歷史 ================= */
 let saveT = 0, saving = null;
-function scheduleSave() { if (!P) return; $('#saveState').textContent = '儲存中…'; clearTimeout(saveT); saveT = setTimeout(flushSave, 450); }
+function scheduleSave() { if (!P) return; $('#saveState').textContent = ''; clearTimeout(saveT); saveT = setTimeout(flushSave, 450); }
 async function flushSave() {
   clearTimeout(saveT); if (!P) return;
   P.updatedAt = Date.now();
-  try { saving = DB.putProject(P); await saving; $('#saveState').textContent = DB.ok ? '已存在這台電腦' : '未儲存（瀏覽器不允許本機儲存）'; }
+  try { saving = DB.putProject(P); await saving; $('#saveState').textContent = DB.ok ? '' : '未儲存'; }
   catch (e) { console.error(e); $('#saveState').textContent = '儲存失敗'; toast('儲存失敗：' + (e.message || e)); }
 }
 addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSave(); });
@@ -1969,7 +2009,7 @@ function welcomeHTML() {
   <li>「建物與屋頂」選一種屋頂，<b>點一棟建物套用</b></li>
   <li>「樹木與植栽」選榕樹、樟樹或欒樹，<b>點地面放置</b>，再「排成一列」</li>
   <li><b>點一棟樓的一面牆</b>，上傳照片貼到一樓</li>
-  <li>按<b>「走到街上」</b>用行人高度看，再按<b>「對照」</b>比較原始街區；<b>「光線」</b>可以換時段</li></ol></section>
+  <li>按<b>「步行」</b>用行人高度走進街區，再按<b>「對照」</b>比較原始街區；<b>「光線」</b>可以換時段</li></ol></section>
   <section class="sec"><h3>小提醒</h3><p class="tip">所有內容自動存在這台電腦的瀏覽器裡，重新整理後會接著編輯。要換電腦或保險起見，請用右上角「匯出完整備份」。</p>
   <p class="tip">點畫面上任何東西（樓、牆、屋頂、樹、道路、地面、靈感圖釘）都能在這裡修改。</p></section>`;
 }
@@ -2063,6 +2103,7 @@ function buildingHTML() {
     <div class="grid2"><label class="f">樓層<input type="number" min="1" max="120" step="1" data-bk="levels" value="${b.levels || Math.max(1, Math.round(b.height / FLOOR))}"></label><label class="f">牆高（公尺）<input type="number" min="1" max="500" step="0.1" data-bk="height" value="${fmt(b.height)}" id="hInput"></label></div>
     <label class="chk tiny"><input type="checkbox" data-bk="heightEstimated" ${b.heightEstimated ? 'checked' : ''}> 這個高度是估算的</label>
     <div class="row wrap"><button class="btn ${outlineEdit ? 'on' : ''}" data-act="outline">${outlineEdit ? '完成移動與外框' : '移動與外框'}</button><button class="btn" data-act="dupB">複製這棟</button></div>
+    <div class="row wrap" style="margin-top:6px"><button class="btn" data-act="square" title="把接近直角的轉角改成 90°，屋頂就會貼齊">拉正外形</button><button class="btn" data-act="squareAll">整個方案的房子都拉正</button></div>
     ${outlineEdit ? '<p class="tip" style="margin-top:8px">直接拖曳這棟樓可以整棟移動；拖曳紅點移動轉角，拖曳白點新增轉角，雙擊紅點刪除。</p>' : ''}
     ${c ? `<p style="margin:8px 0 0"><a class="lnk" href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${c[0].toFixed(6)},${c[1].toFixed(6)}" target="_blank" rel="noopener">查看現況（街景）↗</a></p>` : ''}
     ${b.osmId ? `<p class="attr" style="margin-top:8px">資料來源：<a href="https://www.openstreetmap.org/${esc(b.osmId)}" target="_blank" rel="noopener">OSM ${esc(b.osmId)}</a></p>` : ''}
@@ -2224,6 +2265,17 @@ async function rightAct(a, t) {
   else if (a === 'dside') { commit(); b.roof.dside = t.dataset.k; reB(); }
   else if (a === 'roofBrush') setMode({ type: 'roofbrush', count: 0, roof: structuredClone(b.roof) });
   else if (a === 'outline') { outlineEdit = !outlineEdit; updateHelpers(); renderRight(); }
+  else if (a === 'square') {
+    const r = squarePoly(b.footprint, 22);
+    if (!r) toast('這棟有明顯的斜牆或特殊形狀，不適合自動拉正。可以用「移動與外框」手動拖轉角');
+    else if (r.moved < 0.05) toast('這棟已經是正的了');
+    else { commit(); applySquare(b, r); if (sel.wall != null) sel.wall = r.map[sel.wall] ?? null; reB(); markSync(b.id, 'shape'); toast(`已拉正，轉角最多移動 ${fmt(r.moved)} 公尺`); }
+  }
+  else if (a === 'squareAll') {
+    const list = st.buildings.map(q => [q, squarePoly(q.footprint, 20)]).filter(([, r]) => r && r.moved >= 0.05 && r.moved <= 3);
+    if (!list.length) toast('沒有需要拉正的房子');
+    else { commit(); list.forEach(([q, r]) => { applySquare(q, r); markSync(q.id, 'shape'); }); if (sel.wall != null) sel.wall = null; rebuildBuildings(); changed({ right: true }); toast(`已拉正 ${list.length} 棟。斜得比較多或形狀特殊的房子沒有動，可以個別按「拉正外形」。按 ⌘Z 可以全部復原`, { label: '知道了', fn: () => {} }); }
+  }
   else if (a === 'dupB' || a === 'pdup' || a === 'zdup' || a === 'rdup') duplicateSel();
   else if (a === 'delB' || a === 'pdel' || a === 'zdel' || a === 'rdel') deleteSel();
   else if (a === 'row') { const p = st.props.find(q => q.id === sel.id); startRow(p); }
@@ -2601,7 +2653,8 @@ function osmParse(json, pj, bIn, inside, rtag) {
         const pts = cleanPoly(ring.map(g => pj.fwd(g.lat, g.lon))); if (pts.length < 3 || Math.abs(polyArea(pts)) < 4) return;
         const [cx, cz] = centroid(pts); if (!bIn(cx, cz)) return;
         const H0 = parseHeight(t);
-        B.push({ id: `osm_${el.type[0]}${el.id}${k ? '_' + k : ''}`, osmId: `${el.type}/${el.id}`, name: t.name || (t['addr:street'] ? `${t['addr:street']}${t['addr:housenumber'] ? ' ' + t['addr:housenumber'] + '號' : ''}` : ''), footprint: pts, height: H0.height, levels: H0.levels, heightEstimated: H0.est, heightSrc: H0.src, color: null, material: 'paint', roofColor: null, photos: [] });
+        const sq = squarePoly(pts, 12); const fp = sq && sq.moved <= 1.2 ? sq.pts : pts;
+        B.push({ id: `osm_${el.type[0]}${el.id}${k ? '_' + k : ''}`, osmId: `${el.type}/${el.id}`, name: t.name || (t['addr:street'] ? `${t['addr:street']}${t['addr:housenumber'] ? ' ' + t['addr:housenumber'] + '號' : ''}` : ''), footprint: fp, height: H0.height, levels: H0.levels, heightEstimated: H0.est, heightSrc: H0.src, color: null, material: 'paint', roofColor: null, photos: [] });
       });
     } else if (el.type === 'way' && t.highway && el.geometry && t.highway !== 'corridor' && t.highway !== 'proposed' && t.highway !== 'construction') {
       const all = el.geometry.map(g => pj.fwd(g.lat, g.lon)); ways.add(el.id);
@@ -2879,12 +2932,12 @@ async function openProject(id) {
   $('#home').classList.add('hidden'); $('#mapScreen').classList.add('hidden'); $('#loading').classList.remove('hidden');
   await Promise.all([...imageIdsOf(P)].map(getImgEntry));
   buildStatic(); restoreView(); applyLight(); rebuildAll(); renderAll(); setMode({ type: 'select' }); showTab('build');
-  $('#loading').classList.add('hidden'); $('#saveState').textContent = DB.ok ? '已存在這台電腦' : '未儲存';
+  $('#loading').classList.add('hidden'); $('#saveState').textContent = DB.ok ? '' : '未儲存';
 }
 
 /* ================= 啟動 ================= */
 await DB.open();
-window.__app = { ctl: () => controls, mergeExpansion, openExpand, get expD() { return expD; }, set expD(v) { expD = v; }, get walk() { return walk; }, get viewMode() { return viewMode; }, groundAt, searchPlaces, overpass, osmToState, get rowSpacing() { return rowSpacing; }, roofRise, get P() { return P; }, get S() { return S; }, get sel() { return sel; }, select, switchScenario, flushSave, DB, wallsOf, peek, exportProject, importBackup, openProject, setViewMode, get mode() { return mode; }, camera: () => cam, canvas };
+window.__app = { squarePoly, ctl: () => controls, mergeExpansion, openExpand, get expD() { return expD; }, set expD(v) { expD = v; }, get walk() { return walk; }, get viewMode() { return viewMode; }, groundAt, searchPlaces, overpass, osmToState, get rowSpacing() { return rowSpacing; }, roofRise, get P() { return P; }, get S() { return S; }, get sel() { return sel; }, select, switchScenario, flushSave, DB, wallsOf, peek, exportProject, importBackup, openProject, setViewMode, get mode() { return mode; }, camera: () => cam, canvas };
 const last = (() => { try { return localStorage.getItem('sr_last'); } catch (e) { return null; } })();
 if (last && await DB.getProject(last)) openProject(last); else showHome();
 }
