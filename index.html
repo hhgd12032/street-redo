@@ -615,6 +615,7 @@ const MATS = {
 const SWATCH = ['#f6f4ef', '#ebe2d0', '#d8cab0', '#e7c9b2', '#c8d2d4', '#b9c4ae', '#f0d27a', '#b9573c', '#7c8186', '#3f5a6b'];
 const PROPS = {
   tree: { label: '大樹', name: '大樹', color: '#6f9a5b' },
+  bush: { label: '樹叢', name: '樹叢', color: '#5f8a45' },
   planter: { label: '花台', name: '花台', color: '#7ea661' },
   bench: { label: '長椅', name: '長椅', color: '#a0714f' },
   lamp: { label: '路燈', name: '路燈', color: '#3d4246' },
@@ -632,7 +633,7 @@ const PROPS = {
 };
 const PDEF = { carslot: { w: 2.5, l: 5.5, arr: 'perp', ang: 60 }, motoslot: { w: 1, l: 2, arr: 'perp', ang: 60 }, signal: { style: 'arm', h: 6, arm: 5 }, hilamp: { h: 10, arm: 2.2 }, crosswalk: { len: 8, dep: 4 } };
 const PPARAM = { carslot: [['w', '寬', 2, 3.5, 0.1], ['l', '長', 4.5, 7, 0.1]], motoslot: [['w', '寬', 0.8, 1.5, 0.05], ['l', '長', 1.6, 2.6, 0.05]], signal: [['h', '桿高', 3, 8, 0.1], ['arm', '懸臂長', 1.5, 10, 0.1]], hilamp: [['h', '桿高', 6, 16, 0.5], ['arm', '燈臂長', 0.8, 5, 0.1]], crosswalk: [['len', '長度', 3, 30, 0.5], ['dep', '寬度', 2, 8, 0.5]] };
-const ROW_TYPES = new Set(['tree', 'lamp', 'hilamp', 'bollard', 'carslot', 'motoslot', 'bench', 'planter', 'bikerack', 'glow', 'signal', 'sign']);
+const ROW_TYPES = new Set(['bush', 'tree', 'lamp', 'hilamp', 'bollard', 'carslot', 'motoslot', 'bench', 'planter', 'bikerack', 'glow', 'signal', 'sign']);
 const isSlot = p => p.type === 'carslot' || p.type === 'motoslot';
 const TREE_SP = { banyan: { name: '榕樹', color: '#4d7442', h: 9, crown: 11 }, camphor: { name: '樟樹', color: '#7ba04e', h: 10, crown: 7.5 }, goldenrain: { name: '欒樹', color: '#6c9150', h: 8, crown: 5 } };
 const propName = p => p.type === 'tree' && TREE_SP[p.sp] ? TREE_SP[p.sp].name : (PROPS[p.type]?.name || '物件');
@@ -654,7 +655,8 @@ const ZONES = {
   green: { label: '綠地', color: '#9cbc83', pat: 'grass' },
   sidewalk: { label: '人行道', color: '#ddd5c6', pat: 'paver' },
 };
-const PAT_TILE = { paver: 1.6, plaza: 4, parking: 5, grass: 3 };
+const PAT_TILE = { paver: 1.6, plaza: 4, parking: 5, grass: 3, flower: 1.2, cobble: 1.6, deck: 2.4, cement: 2 };
+const SW_PATS = { paver: { label: '地磚', color: '#ddd5c6' }, flower: { label: '花磚', color: '#ffffff' }, cobble: { label: '歐風石磚', color: '#d9cfbf' }, deck: { label: '木棧板', color: '#c99c6c' }, cement: { label: '水泥', color: '#d3d0c9' } };
 const HSRC = { 'osm-height': 'OSM 標註高度', 'osm-levels': '依 OSM 樓層推算', 'estimate': '估算（OSM 無高度資料）', 'user': '自行修正', 'user-added': '自行新增（估算）', 'demo': '示範資料' };
 const ICON = {
   tree: '<svg viewBox="0 0 34 30"><rect x="15.5" y="17" width="3" height="11" fill="#7a5a40"/><circle cx="17" cy="12" r="9" fill="#6f9a5b"/></svg>',
@@ -674,6 +676,10 @@ const ICON = {
   cone: '<svg viewBox="0 0 34 30"><path d="M17 3 6 22h22z" fill="#9a4f3c" stroke="#1f1d1a" stroke-width="1.2"/><ellipse cx="17" cy="22" rx="11" ry="3.5" fill="#e8e2d6" stroke="#1f1d1a" stroke-width="1.2"/></svg>',
   square: '<svg viewBox="0 0 34 30"><path d="M8 5h18v20H8z" fill="#fff" stroke="#1f1d1a" stroke-width="1.3"/></svg>',
   rectb: '<svg viewBox="0 0 34 30"><path d="M3 9h28v13H3z" fill="#fff" stroke="#1f1d1a" stroke-width="1.3"/></svg>',
+  tri: '<svg viewBox="0 0 34 30"><path d="M17 4 30 26H4z" fill="#fff" stroke="#1f1d1a" stroke-width="1.3"/></svg>',
+  bush: '<svg viewBox="0 0 34 30"><circle cx="11" cy="19" r="6" fill="#5f8a45"/><circle cx="20" cy="16" r="7" fill="#6f9a55"/><circle cx="25" cy="21" r="5" fill="#5a8040"/></svg>',
+  flower: '<svg viewBox="0 0 34 30"><circle cx="11" cy="19" r="6" fill="#5f8a45"/><circle cx="21" cy="18" r="7" fill="#6f9a55"/><circle cx="9" cy="15" r="2" fill="#e85d75"/><circle cx="18" cy="12" r="2" fill="#f2c14e"/><circle cx="24" cy="15" r="2" fill="#e85d75"/><circle cx="14" cy="17" r="2" fill="#fff"/></svg>',
+  parkplan2: '<svg viewBox="0 0 34 30"><rect x="3" y="4" width="28" height="22" rx="2" fill="#9cbc83"/><path d="M3 15h28M17 4v22" stroke="#e3cfa9" stroke-width="3"/><circle cx="9" cy="9" r="3.5" fill="#4d7442"/><circle cx="25" cy="21" r="3.5" fill="#4d7442"/><circle cx="25" cy="9" r="2.5" fill="#e85d75"/></svg>',
   lshape: '<svg viewBox="0 0 34 30"><path d="M5 4h10v14h14v8H5z" fill="#fff" stroke="#1f1d1a" stroke-width="1.3"/></svg>',
   roundb: '<svg viewBox="0 0 34 30"><ellipse cx="17" cy="15" rx="11" ry="10" fill="#fff" stroke="#1f1d1a" stroke-width="1.3"/></svg>',
   parkplan: '<svg viewBox="0 0 34 30"><rect x="3" y="4" width="28" height="22" rx="2" fill="#a3a7ab"/><path d="M9 4v8M15 4v8M21 4v8M27 4v8M9 18v8M15 18v8M21 18v8M27 18v8" stroke="#fff" stroke-width="1.3"/><text x="4" y="17" font-size="6" fill="#fff" font-weight="700">P</text></svg>',
@@ -725,6 +731,10 @@ function getTex(kind) {
     locker: [(g, s) => { g.fillStyle = '#fff'; g.fillRect(0, 0, s, s); const cols = 6, rows = 5, cw = s / cols, rh = s / rows; g.strokeStyle = 'rgba(0,0,0,.4)'; g.lineWidth = 2; for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++) { if (c === 2 && (r === 1 || r === 2)) continue; g.strokeRect(c * cw + 3, r * rh + 3, cw - 6, rh - 6); g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(c * cw + cw - 12, r * rh + rh / 2 - 6, 4, 12); } g.fillStyle = '#22313a'; g.fillRect(2 * cw + 4, rh + 4, cw - 8, 2 * rh - 8); g.fillStyle = '#9fdcef'; g.fillRect(2 * cw + 10, rh + 12, cw - 20, rh * 0.7); }, 1],
     window: [(g, s) => { g.fillStyle = '#f4f1ea'; g.fillRect(0, 0, s, s); g.fillStyle = '#4d6573'; g.fillRect(26, 26, s - 52, s - 52); g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(40, 40, 36, s - 90); g.fillStyle = '#f4f1ea'; g.fillRect(s / 2 - 6, 26, 12, s - 52); g.fillRect(26, s / 2 - 6, s - 52, 12); }, 1],
     tin: [(g, s) => { g.fillStyle = '#fff'; g.fillRect(0, 0, s, s); for (let x = 0; x < s; x += 32) { const gr = g.createLinearGradient(x, 0, x + 32, 0); gr.addColorStop(0, 'rgba(0,0,0,.18)'); gr.addColorStop(0.5, 'rgba(255,255,255,.25)'); gr.addColorStop(1, 'rgba(0,0,0,.18)'); g.fillStyle = gr; g.fillRect(x, 0, 32, s); } }, 1.0],
+    flower: [(g, s) => { const n = 4, c = s / n; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const X = x * c, Y = y * c; g.fillStyle = '#efe8da'; g.fillRect(X, Y, c, c); g.fillStyle = '#3f7f8f'; for (const [a, b0] of [[0, 0], [c, 0], [0, c], [c, c]]) { g.beginPath(); g.arc(X + a, Y + b0, c * 0.32, 0, Math.PI * 2); g.fill(); } g.fillStyle = '#c0573f'; g.beginPath(); g.arc(X + c / 2, Y + c / 2, c * 0.2, 0, Math.PI * 2); g.fill(); g.fillStyle = '#f2c14e'; for (let k = 0; k < 4; k++) { const an = k * Math.PI / 2 + Math.PI / 4; g.beginPath(); g.ellipse(X + c / 2 + Math.cos(an) * c * 0.2, Y + c / 2 + Math.sin(an) * c * 0.2, c * 0.08, c * 0.05, an, 0, Math.PI * 2); g.fill(); } g.strokeStyle = 'rgba(0,0,0,.15)'; g.lineWidth = 2; g.strokeRect(X, Y, c, c); } }, 1.2],
+    cobble: [(g, s) => { g.fillStyle = '#8a8378'; g.fillRect(0, 0, s, s); const r0 = s / 4; for (let row = -1; row < 9; row++) for (let col = -1; col < 5; col++) { const cx = col * r0 * 2 + (row % 2 ? r0 : 0), cy = row * r0 * 0.6; for (let k = 3; k > 0; k--) { g.fillStyle = `hsl(35,10%,${62 + k * 7 + (Math.random() * 6)}%)`; g.beginPath(); g.arc(cx, cy, r0 * k / 3, Math.PI * 0.05, Math.PI * 0.95); g.lineTo(cx, cy); g.fill(); } } }, 1.6],
+    deck: [(g, s) => { const n = 8, h0 = s / n; for (let r = 0; r < n; r++) { g.fillStyle = `hsl(28,35%,${48 + Math.random() * 12}%)`; g.fillRect(0, r * h0, s, h0); g.fillStyle = 'rgba(40,20,5,.5)'; g.fillRect(0, r * h0, s, 3); const off = (r * 97) % s; g.fillRect(off, r * h0, 3, h0); for (let k = 0; k < 4; k++) { g.fillStyle = 'rgba(60,30,10,.12)'; g.fillRect(Math.random() * s, r * h0 + Math.random() * h0, 30 + Math.random() * 60, 1.5); } } }, 2.4],
+    cement: [(g, s) => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, s, s); for (let i = 0; i < 2200; i++) { g.fillStyle = `rgba(0,0,0,${Math.random() * 0.05})`; g.fillRect(Math.random() * s, Math.random() * s, 2, 2); } g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(0, 0, s, 3); g.fillRect(0, 0, 3, s); }, 2],
     grass: [(g, s) => { g.fillStyle = '#fff'; g.fillRect(0, 0, s, s); for (let i = 0; i < 1800; i++) { g.fillStyle = `rgba(30,60,20,${Math.random() * 0.12})`; g.fillRect(Math.random() * s, Math.random() * s, 2, 4); } }, PAT_TILE.grass],
   };
   const [fn, tile] = D[kind]; texCache[kind] = canvasTex(fn, tile); return texCache[kind];
@@ -1041,6 +1051,7 @@ function facadeOn(g, b, ws, h, gh, FI = frontInfo(b, ws)) {
     if (glassB || photoAll || w.len < 1.5) return;
     let nW = Math.max(1, Math.floor((w.len - 0.8) / 3)), sp = w.len / nW;
     let xs = []; for (let j = 0; j < nW; j++) { const s0 = sp * (j + 0.5); if (outFree(w, s0, 0.6)) xs.push(s0); }
+    if (b.shape === 'round' && (F.winEvery | 0) > 1 && i % (F.winEvery | 0)) xs = [];
     if (i === coreW) {
       // 對稱公寓：中間是樓梯間（凸出的直條、半層高的小窗、一樓大門、頂上樓梯間），左右兩戶窗戶對稱
       const mid = w.len / 2, side = mid - CW / 2 - 0.35, nS = Math.max(1, Math.floor(side / 2.6)); sp = side / nS + 0.0;
@@ -1408,6 +1419,12 @@ function addonRoof(g, b, R0, h, r, wallCol) {
 function shapeFootprint(sh, a, b) {
   const x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), z0 = Math.min(a[1], b[1]), z1 = Math.max(a[1], b[1]), w = x1 - x0, d = z1 - z0, r2 = v => +v.toFixed(2);
   if (!sh || sh === 'rect') return [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+  if (sh === 'tri') {
+    const gaps = Object.entries({ s: roadGap((x0 + x1) / 2, z1 + 2), n: roadGap((x0 + x1) / 2, z0 - 2), e: roadGap(x1 + 2, (z0 + z1) / 2), w: roadGap(x0 - 2, (z0 + z1) / 2) }).sort((p, q) => p[1] - q[1]), side = gaps[0][1] < 30 ? gaps[0][0] : 's';
+    let pts = side === 's' || side === 'n' ? [[0.5, 0], [1, 1], [0, 1]] : [[0, 0.5], [1, 0], [1, 1]];
+    if (side === 'n') pts = pts.map(([u, v]) => [u, 1 - v]).reverse(); if (side === 'w') pts = pts.map(([u, v]) => [1 - u, v]).reverse();
+    return pts.map(([u, v]) => [r2(x0 + u * w), r2(z0 + v * d)]);
+  }
   if (sh === 'square') { const S0 = Math.max(w, d), sx = b[0] >= a[0] ? 1 : -1, sz = b[1] >= a[1] ? 1 : -1, xs = [a[0], a[0] + sx * S0].sort((p, q) => p - q), zs = [a[1], a[1] + sz * S0].sort((p, q) => p - q); return [[r2(xs[0]), r2(zs[0])], [r2(xs[1]), r2(zs[0])], [r2(xs[1]), r2(zs[1])], [r2(xs[0]), r2(zs[1])]]; }
   if (sh === 'l') {
     const gaps = Object.entries({ s: roadGap((x0 + x1) / 2, z1 + 2), n: roadGap((x0 + x1) / 2, z0 - 2), e: roadGap(x1 + 2, (z0 + z1) / 2), w: roadGap(x0 - 2, (z0 + z1) / 2) }).sort((p, q) => p[1] - q[1]);
@@ -1550,6 +1567,11 @@ function makeProp(p) {
     add(new THREE.CylinderGeometry(0.08 + Cw * 0.02, 0.12 + Cw * 0.028, tH + cH * 0.3, 8), stdMat('#7a5a40'), 0, (tH + cH * 0.3) / 2, 0);
     add(new THREE.IcosahedronGeometry(1, 1), stdMat(col, { flatShading: true }), 0, tH + cH / 2, 0).scale.set(Cw / 2, cH / 2, Cw / 2);
     add(new THREE.IcosahedronGeometry(1, 1), stdMat(col, { flatShading: true }), Cw * 0.2, tH + cH * 0.72, Cw * 0.1).scale.set(Cw * 0.28, cH * 0.28, Cw * 0.28);
+  } else if (p.type === 'bush') {
+    const lm = stdMat(col, { flatShading: true }); let hs = 0; for (const ch of p.id) hs = (hs * 31 + ch.charCodeAt(0)) >>> 0;
+    const rnd = () => { hs = (hs * 1103515245 + 12345) >>> 0; return hs / 4294967296; };
+    for (let k = 0; k < 5; k++) { const r0 = 0.38 + rnd() * 0.25, a = k / 5 * Math.PI * 2 + rnd(), d = k ? 0.45 + rnd() * 0.2 : 0; add(new THREE.IcosahedronGeometry(r0, 0), lm, Math.cos(a) * d, r0 * 0.85, Math.sin(a) * d); }
+    if (p.sp === 'flower') { const fc = p.fl || ['#e85d75', '#f2c14e', '#ffffff', '#c86dd7', '#ff8a3d'][hs % 5], fm = stdMat(fc, { emissive: new THREE.Color(fc), emissiveIntensity: 0.12 }); for (let k = 0; k < 14; k++) { const a = rnd() * Math.PI * 2, d = rnd() * 0.75; add(new THREE.IcosahedronGeometry(0.09, 0), fm, Math.cos(a) * d, 0.75 + rnd() * 0.35, Math.sin(a) * d); } }
   } else if (p.type === 'planter') {
     add(new THREE.BoxGeometry(2.4, 0.55, 1), stdMat('#cfc8bb'), 0, 0.28, 0);
     [-0.7, 0, 0.7].forEach((x, i) => add(new THREE.IcosahedronGeometry(i === 1 ? 0.55 : 0.45, 0), stdMat(col, { flatShading: true }), x, 0.85, 0));
@@ -1603,6 +1625,50 @@ function roadProject(r, x, z) {
   }
   return best;
 }
+
+/* 整條路的人行道：避開和其他道路交會的路口 */
+function roadLen(r) { let L = 0; for (let i = 0; i < r.pts.length - 1; i++) L += Math.hypot(r.pts[i + 1][0] - r.pts[i][0], r.pts[i + 1][1] - r.pts[i][1]); return L; }
+function roadAt(r, sv) { const pts = r.pts; let acc = 0; for (let i = 0; i < pts.length - 1; i++) { const dx = pts[i + 1][0] - pts[i][0], dz = pts[i + 1][1] - pts[i][1], L = Math.hypot(dx, dz) || 1e-6; if (acc + L >= sv || i === pts.length - 2) { const t = clamp((sv - acc) / L, 0, 1); return { p: [pts[i][0] + dx * t, pts[i][1] + dz * t], d: [dx / L, dz / L] }; } acc += L; } return { p: pts[0], d: [1, 0] }; }
+function roadCuts(r, width) {
+  const cuts = [], acc = [0]; for (let i = 0; i < r.pts.length - 1; i++) acc.push(acc[i] + Math.hypot(r.pts[i + 1][0] - r.pts[i][0], r.pts[i + 1][1] - r.pts[i][1]));
+  for (const o of cur().roads || []) {
+    if (o === r || o.foot) continue;
+    const op = o.pts.map(q => [...q]), ext = r.width / 2 + 2;
+    const stretch = (a, b0) => { const dx = a[0] - b0[0], dz = a[1] - b0[1], L = Math.hypot(dx, dz) || 1; a[0] += dx / L * ext; a[1] += dz / L * ext; };
+    if (op.length > 1) { stretch(op[0], op[1]); stretch(op[op.length - 1], op[op.length - 2]); }
+    for (let i = 0; i < r.pts.length - 1; i++) for (let j = 0; j < op.length - 1; j++) {
+      const [ax, az] = r.pts[i], [bx, bz] = r.pts[i + 1], [cx, cz] = op[j], [dx, dz] = op[j + 1];
+      const den = (bx - ax) * (dz - cz) - (bz - az) * (dx - cx); if (Math.abs(den) < 1e-9) continue;
+      const t = ((cx - ax) * (dz - cz) - (cz - az) * (dx - cx)) / den, u = ((cx - ax) * (bz - az) - (cz - az) * (bx - ax)) / den;
+      if (t < 0 || t > 1 || u < 0 || u > 1) continue;
+      const sin = Math.abs(den) / (Math.hypot(bx - ax, bz - az) * Math.hypot(dx - cx, dz - cz)) || 1, half = (o.width / 2 + 0.6) / Math.max(0.35, sin) + width * 0.3;
+      const sv = acc[i] + t * (acc[i + 1] - acc[i]); cuts.push([sv - half, sv + half]);
+    }
+  }
+  cuts.sort((p, q) => p[0] - q[0]); const total = acc[acc.length - 1], pieces = []; let a = 0;
+  for (const [c0, c1] of cuts) { if (c0 - a > 2) pieces.push([a, c0]); a = Math.max(a, c1); }
+  if (total - a > 2) pieces.push([a, total]);
+  return pieces;
+}
+/* 沿著人行道自動擺放行道樹、花叢、長椅、路燈 */
+const SW_FURN = { tree: ['行道樹', 8], flower: ['花叢', 5], bench: ['長椅', 12], lamp: ['路燈', 16] };
+function furnishSidewalk(z, kind) {
+  const st = S.state, gid = `sw:${z.id}:${kind}`; st.props = st.props.filter(q => q.planId !== gid);
+  const sp = SW_FURN[kind][1], out = [];
+  const r = z.gen && st.roads.find(q => q.id === z.gen.road);
+  if (r) {
+    const w0 = z.gen.width, a = Math.min(z.gen.s0, z.gen.s1), b0 = Math.max(z.gen.s0, z.gen.s1), off = kind === 'bench' ? r.width / 2 + Math.max(w0 - 0.7, w0 * 0.6) : r.width / 2 + Math.min(0.7, w0 * 0.3);
+    const n = Math.floor((b0 - a - 1) / sp); for (let k = 0; k <= n; k++) { const sv = a + 0.5 + (b0 - a - 1) * (n ? k / n : 0.5) + (kind === 'flower' ? sp / 2 : 0); if (sv > b0 - 0.3) continue; const { p, d } = roadAt(r, sv); out.push([p[0] - d[1] * z.gen.side * off, p[1] + d[0] * z.gen.side * off]); }
+  } else {
+    const o = obb(z.pts), n = Math.max(1, Math.floor((o.L - 1) / sp)); for (let k = 0; k <= n; k++) { const u = -o.L / 2 + 0.5 + (o.L - 1) * (n ? k / n : 0.5); out.push([o.cx + o.ux * u, o.cz + o.uz * u]); }
+  }
+  for (const [x, zz] of out) {
+    if (!pip(x, zz, z.pts)) continue;
+    const p = kind === 'tree' ? newPropObj('tree', x, zz, { sp: 'camphor', h: 7.5, crown: 5 }) : kind === 'flower' ? newPropObj('bush', x, zz, { sp: 'flower' }) : newPropObj(kind, x, zz);
+    p.planId = gid; if (kind === 'bench' || kind === 'lamp') alignProp(p, 'road'); st.props.push(p);
+  }
+  return out.length;
+}
 function sidewalkPoly(r, s0, s1, side, width) {
   const pts = r.pts, acc = [0]; for (let i = 0; i < pts.length - 1; i++) acc.push(acc[i] + Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]));
   const a = Math.max(0, Math.min(s0, s1)), b = Math.min(acc[acc.length - 1], Math.max(s0, s1)); if (b - a < 0.5) return null;
@@ -1630,6 +1696,34 @@ function parkingLayout(gr) {
     slots.push({ x, z, rot: Math.atan2(zx, zz) * 180 / Math.PI });
   }
   return { slots };
+}
+
+/* 公園：草地＋步道（十字、大的再加環狀）＋周邊高樹＋樹叢花叢＋步道旁長椅與路燈 */
+function buildPark(gr) {
+  const st = S.state, gid = uid('park_'), [p0, p1, , p3] = gr.pts, Lu = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), Lv = Math.hypot(p3[0] - p0[0], p3[1] - p0[1]);
+  const U = [(p1[0] - p0[0]) / Lu, (p1[1] - p0[1]) / Lu], V = [(p3[0] - p0[0]) / Lv, (p3[1] - p0[1]) / Lv], W = (u, v) => [+(p0[0] + U[0] * u + V[0] * v).toFixed(2), +(p0[1] + U[1] * u + V[1] * v).toFixed(2)];
+  let hs = 7; for (const ch of gid) hs = (hs * 31 + ch.charCodeAt(0)) >>> 0; const rnd = () => { hs = (hs * 1103515245 + 12345) >>> 0; return hs / 4294967296; };
+  const z = { id: uid('z_'), kind: 'green', label: '公園', color: ZONES.green.color, pts: gr.pts, planId: gid }; st.zones.push(z);
+  const PW = 2.2, paths = [];
+  const strip = (u0, v0, u1, v1) => { paths.push([u0, v0, u1, v1]); st.zones.push({ id: uid('z_'), kind: 'walk', label: '步道', color: '#e6d6b8', pat: 'paver', pts: [W(u0, v0), W(u1, v0), W(u1, v1), W(u0, v1)], planId: gid }); };
+  const cu = Lu / 2, cv = Lv / 2;
+  if (Lu >= 12) strip(0, cv - PW / 2, Lu, cv + PW / 2);
+  if (Lv >= 12) strip(cu - PW / 2, 0, cu + PW / 2, Lv);
+  if (Lu < 12 && Lv < 12) strip(0, cv - PW / 2, Lu, cv + PW / 2);
+  if (Lu >= 30 && Lv >= 26) { const m = 5; strip(m, m, Lu - m, m + PW); strip(m, Lv - m - PW, Lu - m, Lv - m); strip(m, m, m + PW, Lv - m); strip(Lu - m - PW, m, Lu - m, Lv - m); }
+  const onPath = (u, v, pad) => paths.some(([u0, v0, u1, v1]) => u > u0 - pad && u < u1 + pad && v > v0 - pad && v < v1 + pad);
+  const add = (type, u, v, extra = {}) => { const [x, zz] = W(u, v), p = newPropObj(type, x, zz, extra); p.planId = gid; st.props.push(p); return p; };
+  let trees = 0, bushes = 0, benches = 0, lamps = 0;
+  const per = [[0, 1.6, Lu, 1.6], [0, Lv - 1.6, Lu, Lv - 1.6], [1.6, 0, 1.6, Lv], [Lu - 1.6, 0, Lu - 1.6, Lv]], SPC = ['camphor', 'banyan', 'goldenrain'];
+  for (const [u0, v0, u1, v1] of per) { const L = Math.hypot(u1 - u0, v1 - v0), n = Math.max(1, Math.floor(L / 7.5)); for (let k = 0; k <= n; k++) { const t = n ? k / n : 0.5, u = clamp(u0 + (u1 - u0) * t, 1.6, Lu - 1.6), v = clamp(v0 + (v1 - v0) * t, 1.6, Lv - 1.6); if (onPath(u, v, 2.2)) continue; if (st.props.some(q => q.planId === gid && q.type === 'tree' && Math.hypot(...W(u, v).map((c, i) => c - [q.x, q.z][i])) < 4)) continue; const sp = SPC[(k + trees) % 3]; add('tree', u, v, { sp }); trees++; } }
+  for (const [qu, qv] of [[0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]]) { const n = Lu * Lv > 400 ? 4 : 2; for (let k = 0; k < n; k++) { const u = Lu * qu + (rnd() - 0.5) * Lu * 0.2, v = Lv * qv + (rnd() - 0.5) * Lv * 0.2; if (onPath(u, v, 1.4) || u < 3 || v < 3 || u > Lu - 3 || v > Lv - 3) continue; add('bush', u, v, rnd() < 0.5 ? { sp: 'flower' } : {}); bushes++; } }
+  if (Lu >= 12 && Lv >= 12) for (const [du, dv] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { add('bush', cu + du * 2.6, cv + dv * 2.6, { sp: 'flower' }); bushes++; }
+  for (const [u0, v0, u1, v1] of paths) {
+    const along = u1 - u0 > v1 - v0, L = along ? u1 - u0 : v1 - v0, cA = along ? (v0 + v1) / 2 : (u0 + u1) / 2;
+    for (let s0 = 5, k = 0; s0 < L - 3; s0 += 8, k++) { const sd = k % 2 ? 1 : -1, u = along ? u0 + s0 : cA + sd * 1.9, v = along ? cA + sd * 1.9 : v0 + s0; if (Math.hypot(u - cu, v - cv) < 4.5) continue; const p = add('bench', u, v); const [tx, tz] = W(along ? u : cA, along ? cA : v), dx = tx - p.x, dz = tz - p.z; p.rot = deg(Math.atan2(dx, dz)); benches++; }
+    for (let s0 = 9, k = 0; s0 < L - 3; s0 += 14, k++) { const sd = k % 2 ? -1 : 1, u = along ? u0 + s0 : cA + sd * 1.5, v = along ? cA + sd * 1.5 : v0 + s0; if (Math.hypot(u - cu, v - cv) < 3.5) continue; const p = add('lamp', u, v); const [tx, tz] = W(along ? u : cA, along ? cA : v); p.rot = deg(Math.atan2(-(tz - p.z), tx - p.x)); lamps++; }
+  }
+  return { zone: z.id, trees, bushes, benches, lamps };
 }
 function greenRect(a, b) {
   const rd = nearestRoad(a[0], a[1]); let ux = 1, uz = 0;
@@ -1691,7 +1785,7 @@ function rebuildZones() {
   cur().zones.forEach((z, i) => {
     if (z.pts.length < 3) return;
     const shape = new THREE.Shape(z.pts.map(([x, y]) => new THREE.Vector2(x, -y)));
-    const pat = ZONES[z.kind]?.pat, hgt = z.kind === 'sidewalk' ? (z.height || 0) / 100 : 0;
+    const pat = z.pat || ZONES[z.kind]?.pat, hgt = z.kind === 'sidewalk' ? (z.height || 0) / 100 : 0;
     const topMat = stdMat(z.color, { map: pat ? getTex(pat) : null, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2 - i });
     let m;
     if (hgt > 0.004) { const geo = new THREE.ExtrudeGeometry(shape, { depth: hgt, bevelEnabled: false }); geo.rotateX(-Math.PI / 2); m = new THREE.Mesh(geo, [topMat, stdMat('#b8b1a5', { roughness: 0.9 })]); m.position.y = 0.005; m.castShadow = true; }
@@ -1754,6 +1848,7 @@ function updateHelpers() {
     addHandle(mode.a[0], 0.3, mode.a[1], { owner: 'draw', idx: 0 });
     rowItems(mode).forEach(it => { if (it.type === 'tree') ring(it.x, it.z, (it.crown ?? 4.5) / 2, mode.b ? accMat : ghostMat); else { const [w, d] = footOf(it); rectOutline(it.x, it.z, it.rot || 0, w, d, mode.b ? accMat : ghostMat, groundAt(it.x, it.z) + 0.2); } });
   }
+  if (mode.type === 'curb' && (mode.sub || 'both') !== 'seg' && mode.cursor) { let best = null; for (const r of st.roads) { if (r.foot) continue; const pr = roadProject(r, mode.cursor[0], mode.cursor[1]); if (pr && (!best || pr.d < best.pr.d)) best = { r, pr }; } if (best && best.pr.d < best.r.width / 2 + 8) { const sides = mode.sub === 'one' ? [best.pr.side] : [1, -1]; for (const sd of sides) for (const [a, b0] of roadCuts(best.r, mode.width)) { const pts = sidewalkPoly(best.r, a, b0, sd, mode.width); if (pts) helperLine([...pts, pts[0]].map(([x, z]) => [x, 0.3, z]), false, ghostMat); } } }
   if (mode.type === 'curb' && mode.road && mode.cursor) { const r = st.roads.find(q => q.id === mode.road); if (r) { const pr = roadProject(r, mode.cursor[0], mode.cursor[1]), pts = sidewalkPoly(r, mode.s0, pr.s, mode.side, mode.width); if (pts) helperLine(pts.map(([x, z]) => [x, 0.3, z]), true); } }
   if (mode.type === 'green' && (mode.cand || mode.hover)) { const z = st.zones.find(q => q.id === (mode.cand || mode.hover)); if (z) { helperLine(z.pts.map(([x, y]) => [x, 0.35, y]), true, mode.cand ? accMat : ghostMat); if (mode.cand) z.pts.forEach(q => addHandle(q[0], 0.35, q[1], { owner: 'draw', idx: 0 }, true)); } }
   if (mode.type === 'plan' && mode.a && mode.b) { const gr = greenRect(mode.a, mode.b); helperLine(gr.pts.map(([x, z]) => [x, 0.3, z]), true, gr.snapped ? accMat : ghostMat); if (mode.k === 'parking') parkingLayout(gr).slots.forEach(q => { const c = Math.cos(q.rot * Math.PI / 180), s0 = Math.sin(q.rot * Math.PI / 180), P0 = (u, v) => [q.x + u * c + v * s0, 0.3, q.z - u * s0 + v * c]; helperLine([P0(-1.25, -2.75), P0(-1.25, 2.75), P0(1.25, 2.75), P0(1.25, -2.75)], false, ghostMat); }); }
@@ -1858,7 +1953,8 @@ function renderModeBar() {
     return;
   }
   if (mode.type === 'curb') {
-    el.innerHTML = `<span>人行道</span><span class="seg"><button class="on">沿道路邊緣</button><button data-curbdraw="1">自己畫</button></span><span class="esc">${mode.road ? '再點終點（沿同一條路）' : '點道路邊緣的起點'}</span><label>寬 <input type="number" id="curbW" min="1" max="8" step="0.5" value="${mode.width}" style="width:60px;min-height:28px;color:var(--ink)"> m</label><button class="btn" data-done="1">取消</button>`;
+    const sub = mode.sub || 'both';
+    el.innerHTML = `<span>人行道</span><span class="seg"><button data-curbsub="both" class="${sub === 'both' ? 'on' : ''}" title="點一條路，兩側整條長出人行道（路口自動留空）">整條路兩側</button><button data-curbsub="one" class="${sub === 'one' ? 'on' : ''}" title="點一條路的某一側，那一側整條長出人行道">整條路一側</button><button data-curbsub="seg" class="${sub === 'seg' ? 'on' : ''}" title="點起點和終點，只做一段">選一段</button><button data-curbdraw="1">自己畫</button></span><span class="esc">${sub === 'seg' ? (mode.road ? '再點終點（沿同一條路）' : '點道路邊緣的起點') : sub === 'both' ? '點一條道路' : '點道路要長人行道的那一側'}</span><label>寬 <input type="number" id="curbW" min="1" max="8" step="0.5" value="${mode.width}" style="width:60px;min-height:28px;color:var(--ink)"> m</label><button class="btn" data-done="1">取消</button>`;
     return;
   }
   const canRow = mode.type === 'place' && ROW_TYPES.has(mode.prop.split(':')[0]);
@@ -1873,6 +1969,7 @@ $('#modeBar').addEventListener('click', e => {
   else if (d.gok) { const z = S.state.zones.find(q => q.id === mode.cand); if (z) { commit(); const old = z.kind; z.kind = 'green'; z.color = ZONES.green.color; if (!z.label || z.label === ZONES[old]?.label) z.label = '綠地'; z.height = 0; rebuildZones(); rebuildProps(); setMode({ type: 'select' }); select({ type: 'zone', id: z.id }); changed(); toast('已轉成綠地；拖曳紅點可以再修正形狀'); } }
   else if (d.gno) { mode.cand = null; mode.hover = null; updateHelpers(); renderModeBar(); }
   else if (d.curbdraw) setMode({ type: 'draw', kind: 'zone', preset: 'sidewalk', pts: [] });
+  else if (d.curbsub) { mode.sub = d.curbsub; mode.road = null; renderModeBar(); renderHint(); updateHelpers(); }
   else if (d.rowstart) { const [t0, sp] = mode.prop.split(':'); startRow(newPropObj(t0, 0, 0, sp ? { sp } : {})); }
 });
 $('#modeBar').addEventListener('change', e => { if (e.target.id === 'alignChk') autoAlign = e.target.checked; if (e.target.id === 'rowOri') { mode.orient = e.target.value; updateHelpers(); renderModeBar(); } });
@@ -1881,11 +1978,12 @@ function renderHint() {
   const el = $('#hint'); let t;
   if (viewMode === 'walk') t = walk?.pending ? '點一下地面，站到那裡（行人視角約 1.6 公尺）　Esc 離開' : '拖曳轉頭・點前方地面往前走・W／S 前後・A／D 轉向　按「對照」可比較　Esc 離開街景';
   else if (peekBase) t = '正在看原始街區，再按「對照」回到我的方案';
-  else if (mode.type === 'curb') t = '沿道路邊緣：先點起點，再點終點；也可以改成手動畫';
+  else if (mode.type === 'curb') t = (mode.sub || 'both') === 'seg' ? '選一段：先點起點，再點終點' : '點一條道路，整條長出人行道；寬度在上方調整';
   else if (mode.type === 'green') t = mode.sub === 'pick' ? '點一塊區域，確認後轉成綠地' : '在地面拖出矩形；靠近道路時邊緣會貼齊路邊';
   else if (mode.type === 'place') t = mode.prop === 'kit' ? '點一下轉角空地，放下包裹櫃、雨棚和兩盞矮燈（之後可各自調整）' : mode.prop === 'crosswalk' ? '點一下道路，斑馬線會自動對齊路面寬度' : '點一下地面放置；靠近牆或路邊會自動轉向對齊　按住 Shift 可連續放';
   else if (mode.type === 'draw') t = `${mode.kind === 'building' ? '畫出新建物的外框' : '畫出「' + ZONES[mode.preset].label + '」'}：在地面依序點出轉角，點回第一點或按 Enter／雙擊完成　Backspace 退一步${viewMode === '3d' ? '（切到俯視會更好畫）' : ''}`;
-  else if (mode.type === 'plan') t = mode.k === 'parking' ? '在地面拖出停車場範圍，放開後自動鋪地面、畫車位；靠近道路會貼齊' : '在地面拖出倉庫的範圍，靠近道路會自動對齊';
+  else if (mode.type === 'plan') t = mode.k === 'park' ? '在地面拖出公園範圍，放開後自動鋪草地、步道，種樹、放椅子和路燈' : mode.k === 'parking' ? '在地面拖出停車場範圍，放開後自動鋪地面、畫車位；靠近道路會貼齊' : '在地面拖出倉庫的範圍，靠近道路會自動對齊';
+  else if (mode.type === 'box' && !(mode.a && mode.b)) t = '在地面按住拖曳拉出房子；按住 Shift 會變成正方形／正圓／正三角形';
   else if (mode.type === 'box') t = mode.a && mode.b ? `寬 ${fmt(Math.abs(mode.b[0] - mode.a[0]))} m × 深 ${fmt(Math.abs(mode.b[1] - mode.a[1]))} m${mode.shape === 'u' ? '・開口自動朝向最近的道路' : ''}` : { u: '在地面按住拖曳，拉出ㄇ字型建物的範圍（開口會朝向道路）', court: '在地面按住拖曳，拉出回字型建物的範圍，中間自動留天井', round: '在地面按住拖曳，拉出圓錐體的大小' }[mode.shape] || '在地面按住滑鼠拖曳，拉出房子的大小';
   else if (mode.type === 'road') t = mode.a && mode.b ? `長 ${fmt(Math.hypot(mode.b[0] - mode.a[0], mode.b[1] - mode.a[1]))} m` : '在地面按住，從起點拖到終點畫一段路；起點靠近既有道路會自動接上，可以連續畫';
   else if (mode.type === 'row') t = !mode.a ? '在俯視圖點這一列的起點' : !mode.b ? '再點終點；移動滑鼠可以預覽數量和朝向' : '調整間距和朝向，確認後放置（整排可以一次復原）';
@@ -1945,7 +2043,9 @@ addEventListener('pointermove', e => {
   if (!P) return;
   if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4) down.moved = true;
   if (viewMode === 'walk') { if (walk && !walk.pending && down) { walk.yaw -= (e.clientX - down.lx) * 0.004; walk.pitch = clamp(walk.pitch - (e.clientY - down.ly) * 0.004, -0.7, 0.7); down.lx = e.clientX; down.ly = e.clientY; } return; }
-  if (drag?.kind === 'mk') { const gp = groundPoint(e); if (gp) { mode.b = snapPt([gp.x, gp.z], mode.type === 'road' ? 'road' : 'box'); updateHelpers(); renderHint(); } return; }
+  if (drag?.kind === 'mk') { const gp = groundPoint(e); if (gp) { let pb = snapPt([gp.x, gp.z], mode.type === 'road' ? 'road' : 'box'); mode.shift = e.shiftKey && mode.type !== 'road';
+      if (mode.shift) { const dx = pb[0] - mode.a[0], dz = pb[1] - mode.a[1], sx = Math.sign(dx) || 1, sz = Math.sign(dz) || 1; if (mode.shape === 'tri') { const w0 = Math.max(Math.abs(dx), Math.abs(dz) / 0.866); pb = [mode.a[0] + sx * w0, mode.a[1] + sz * w0 * 0.866]; } else { const m0 = Math.max(Math.abs(dx), Math.abs(dz)); pb = [mode.a[0] + sx * m0, mode.a[1] + sz * m0]; } }
+      mode.b = pb; updateHelpers(); renderHint(); } return; }
   if (mode.type === 'green' && mode.sub === 'pick' && e.target === canvas && !mode.cand) { const id = pickZone(e); if (id !== mode.hover) { mode.hover = id; updateHelpers(); } }
   if (mode.type === 'curb' && e.target === canvas) { const gp = groundPoint(e); if (gp) { mode.cursor = [gp.x, gp.z]; updateHelpers(); } }
   if (drag && down?.moved) {
@@ -2053,6 +2153,11 @@ function finishMk() {
       rebuildZones(); rebuildProps(); setMode({ type: 'select' }); select({ type: 'zone', id: z.id }); changed();
       toast(`已建立停車場，自動畫了 ${L0.slots.length} 個車位${L0.slots.length ? '' : '（範圍太窄，只鋪了地面）'}；每一格都可以單獨挪動或刪除，⌘Z 一次復原`, { label: '知道了', fn: () => {} }); return;
     }
+    if (mode.k === 'park') {
+      if (gr.area < 60) { updateHelpers(); toast('拖大一點，公園至少要 60 平方公尺'); return; }
+      commit(); const res = buildPark(gr); rebuildZones(); rebuildProps(); setMode({ type: 'select' }); select({ type: 'zone', id: res.zone }); changed();
+      toast(`已佈置公園：步道、${res.trees} 棵樹、${res.bushes} 叢樹叢花叢、${res.benches} 張長椅、${res.lamps} 盞路燈；每個都能單獨調整，⌘Z 一次復原`, { label: '知道了', fn: () => {} }); return;
+    }
     if (gr.area < 30) { updateHelpers(); toast('拖大一點，倉庫至少要 30 平方公尺'); return; }
     commit(); const nb = { id: uid('b_'), name: '倉庫', footprint: gr.pts, levels: 1, height: 7.5, heightEstimated: false, heightSrc: 'user', added: true, kind: 'warehouse', shape: 'rect', color: '#b9c0c4', material: 'metal', roofColor: null, roof: { type: 'gable', pitch: 12, color: '#8fa6b0', dormer: 0, rot: 0 }, shutter: { state: 'closed', style: 'slat', color: '#8a9096' }, photos: [] };
     S.state.buildings.push(nb); markSync(nb.id, 'add'); rebuildBuilding(nb.id); setMode({ type: 'select' }); select({ type: 'building', id: nb.id, wall: null });
@@ -2065,7 +2170,7 @@ function finishMk() {
   }
   if (mode.type === 'box') {
     const w = Math.abs(b[0] - a[0]), d = Math.abs(b[1] - a[1]);
-    const sh = mode.shape || 'rect', minS = { u: 9, court: 11, round: 3, l: 6 }[sh] || 2;
+    const sh = mode.shape || 'rect', minS = { u: 9, court: 11, round: 3, l: 6, tri: 4 }[sh] || 2;
     if (w < minS || d < minS) { updateHelpers(); renderHint(); toast(sh === 'rect' ? '按住滑鼠拖曳，拉出房子的大小（至少 2 公尺）' : `這個造型至少要 ${minS} 公尺見方，拖大一點`); return; }
     commit(); const fp = shapeFootprint(sh, a, b), lv0 = sh === 'round' ? 2 : sh === 'rect' || sh === 'square' || sh === 'l' ? 3 : 4;
     const nb = { id: uid('b_'), name: '', footprint: fp, levels: lv0, height: +(lv0 * FLOOR + 0.5).toFixed(1), heightEstimated: false, heightSrc: 'user', added: true, color: null, material: 'paint', roofColor: null, roof: { type: 'flat' }, shape: sh, photos: [] };
@@ -2084,6 +2189,16 @@ function onClick(e) {
   if (mode.type === 'row') { const gp = groundPoint(e); if (!gp) return; if (!mode.a || mode.b) { mode.a = [gp.x, gp.z]; mode.b = null; } else { mode.b = [gp.x, gp.z]; } updateHelpers(); renderModeBar(); renderHint(); return; }
   if (mode.type === 'curb') {
     const gp = groundPoint(e); if (!gp) return;
+    if ((mode.sub || 'both') !== 'seg') {
+      let best = null; for (const r of S.state.roads) { if (r.foot) continue; const pr = roadProject(r, gp.x, gp.z); if (pr && (!best || pr.d < best.pr.d)) best = { r, pr }; }
+      if (!best || best.pr.d > best.r.width / 2 + 8) return toast('請點在道路上或道路旁邊');
+      const r = best.r, pieces = roadCuts(r, mode.width), sides = mode.sub === 'one' ? [best.pr.side] : [1, -1], made = [];
+      commit();
+      for (const sd of sides) for (const [a, b0] of pieces) { const pts = sidewalkPoly(r, a, b0, sd, mode.width); if (!pts) continue; const z = { id: uid('z_'), kind: 'sidewalk', label: '人行道', color: SW_PATS[mode.pat || 'paver'].color, pat: mode.pat || 'paver', height: 15, pts, gen: { road: r.id, s0: a, s1: b0, side: sd, width: mode.width } }; S.state.zones.push(z); made.push(z); }
+      if (!made.length) return toast('這條路太短，長不出人行道');
+      rebuildZones(); rebuildProps(); setMode({ type: 'select' }); select({ type: 'zone', id: made[0].id }); changed();
+      toast(`已沿「${r.name || '這條路'}」長出 ${made.length} 段人行道（高 15 公分，路口自動留空）；右側可以換紋理、調寬度，或一鍵種樹、放椅子`, { label: '知道了', fn: () => {} }); return;
+    }
     if (!mode.road) {
       let best = null; for (const r of S.state.roads) { if (r.foot) continue; const pr = roadProject(r, gp.x, gp.z); if (pr && (!best || pr.d < best.pr.d)) best = { r, pr }; }
       if (!best || best.pr.d > best.r.width / 2 + 8) return toast('請點在道路邊緣附近');
@@ -2091,7 +2206,7 @@ function onClick(e) {
     }
     const r = S.state.roads.find(q => q.id === mode.road), pr = roadProject(r, gp.x, gp.z), pts = sidewalkPoly(r, mode.s0, pr.s, mode.side, mode.width);
     if (!pts) return toast('終點離起點太近');
-    commit(); const z = { id: uid('z_'), kind: 'sidewalk', label: '人行道', color: ZONES.sidewalk.color, height: 15, pts, gen: { road: r.id, s0: mode.s0, s1: pr.s, side: mode.side, width: mode.width } };
+    commit(); const z = { id: uid('z_'), kind: 'sidewalk', label: '人行道', color: ZONES.sidewalk.color, pat: 'paver', height: 15, pts, gen: { road: r.id, s0: mode.s0, s1: pr.s, side: mode.side, width: mode.width } };
     S.state.zones.push(z); rebuildZones(); rebuildProps(); setMode({ type: 'select' }); select({ type: 'zone', id: z.id }); changed(); toast('已建立人行道（高 15 公分）；右側可以調寬度和高度'); return;
   }
   if (mode.type === 'green' && mode.sub === 'pick') {
@@ -2404,10 +2519,10 @@ function renderLeft() {
   updUndo();
 }
 const palBtn = (key, act, attrs, icon, label) => `<button class="pal" data-key="${key}" data-act="${act}" ${attrs}>${icon}<span>${label}</span></button>`;
-$('#palBuild').innerHTML = palBtn('b:box:square', 'box', 'data-shape="square"', ICON.square, '方形') + palBtn('b:box', 'box', '', ICON.rectb, '長方形') + palBtn('b:poly', 'drawB', '', ICON.building, '不規則形') + palBtn('b:box:l', 'box', 'data-shape="l"', ICON.lshape, 'L 型') + palBtn('b:box:u', 'box', 'data-shape="u"', ICON.ushape, 'ㄇ型') + palBtn('b:box:court', 'box', 'data-shape="court"', ICON.court, '天井型') + palBtn('b:box:round', 'box', 'data-shape="round"', ICON.roundb, '圓形') + palBtn('b:plan:warehouse', 'plan', 'data-k="warehouse"', ICON.warehouse, '倉庫');
-$('#palTree').innerHTML = Object.entries(TREE_SP).map(([k, v]) => palBtn('p:tree:' + k, 'place', `data-p="tree:${k}"`, ICON[k], v.name)).join('') + palBtn('p:planter', 'place', 'data-p="planter"', ICON.planter, '花台') + palBtn('g:green', 'green', '', ICON.green, '綠地');
+$('#palBuild').innerHTML = palBtn('b:box:square', 'box', 'data-shape="square"', ICON.square, '方形') + palBtn('b:box', 'box', '', ICON.rectb, '長方形') + palBtn('b:poly', 'drawB', '', ICON.building, '不規則形') + palBtn('b:box:tri', 'box', 'data-shape="tri"', ICON.tri, '三角形') + palBtn('b:box:l', 'box', 'data-shape="l"', ICON.lshape, 'L 型') + palBtn('b:box:u', 'box', 'data-shape="u"', ICON.ushape, 'ㄇ型') + palBtn('b:box:court', 'box', 'data-shape="court"', ICON.court, '天井型') + palBtn('b:box:round', 'box', 'data-shape="round"', ICON.roundb, '圓形') + palBtn('b:plan:warehouse', 'plan', 'data-k="warehouse"', ICON.warehouse, '倉庫');
+$('#palTree').innerHTML = Object.entries(TREE_SP).map(([k, v]) => palBtn('p:tree:' + k, 'place', `data-p="tree:${k}"`, ICON[k], v.name)).join('') + palBtn('p:bush', 'place', 'data-p="bush"', ICON.bush, '樹叢') + palBtn('p:bush:flower', 'place', 'data-p="bush:flower"', ICON.flower, '花叢') + palBtn('p:planter', 'place', 'data-p="planter"', ICON.planter, '花台') + palBtn('g:green', 'green', '', ICON.green, '綠地');
 $('#palProps').innerHTML = ['bench', 'lamp', 'hilamp', 'signal', 'bollard', 'bikerack', 'sign', 'glow'].map(k => palBtn('p:' + k, 'place', `data-p="${k}"`, ICON[k], PROPS[k].label)).join('') + palBtn('p:kit', 'place', 'data-p="kit"', ICON.kit, '整組取件區') + KIT_SET.filter(k => k !== 'glow').map(k => palBtn('p:' + k, 'place', `data-p="${k}"`, ICON[k], PROPS[k].label)).join('');
-$('#palZones').innerHTML = palBtn('r:road', 'road', '', ICON.road, '畫道路') + palBtn('z:plan:parking', 'plan', 'data-k="parking"', ICON.parkplan, '停車場（自動畫格）') + palBtn('p:crosswalk', 'place', 'data-p="crosswalk"', ICON.crosswalk, '行人穿越道') + palBtn('p:carslot', 'place', 'data-p="carslot"', ICON.carslot, '汽車格') + palBtn('p:motoslot', 'place', 'data-p="motoslot"', ICON.motoslot, '機車格') + palBtn('c:curb', 'curb', '', ICON.sidewalk, '人行道') + ['walk', 'plaza', 'park'].map(k => palBtn('z:' + k, 'drawZ', `data-z="${k}"`, ICON[k], ZONES[k].label)).join('');
+$('#palZones').innerHTML = palBtn('r:road', 'road', '', ICON.road, '畫道路') + palBtn('z:plan:parking', 'plan', 'data-k="parking"', ICON.parkplan, '停車場（自動畫格）') + palBtn('z:plan:park', 'plan', 'data-k="park"', ICON.parkplan2, '公園（自動佈置）') + palBtn('p:crosswalk', 'place', 'data-p="crosswalk"', ICON.crosswalk, '行人穿越道') + palBtn('p:carslot', 'place', 'data-p="carslot"', ICON.carslot, '汽車格') + palBtn('p:motoslot', 'place', 'data-p="motoslot"', ICON.motoslot, '機車格') + palBtn('c:curb', 'curb', '', ICON.sidewalk, '人行道') + ['walk', 'plaza', 'park'].map(k => palBtn('z:' + k, 'drawZ', `data-z="${k}"`, ICON[k], ZONES[k].label)).join('');
 function showTab(t) { $$('#ltabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t)); $$('#left [data-pane]').forEach(d => d.classList.toggle('hidden', d.dataset.pane !== t)); }
 $('#ltabs').onclick = e => { const t = e.target.closest('[data-tab]'); if (t) showTab(t.dataset.tab); };
 
@@ -2624,6 +2739,7 @@ function facadeHTML(b) {
   return `<div style="display:grid;gap:8px">
     <div class="tiny">窗型</div>${seg('win', WIN_TYPES, F.win || 'none')}
     <div class="tiny">陽台</div>${seg('balcony', { false: '無', true: '臨路每層陽台' }, !!F.balcony)}
+    ${b.shape === 'round' ? `<div class="tiny">窗戶間隔（圓形房子）</div>${seg('winEvery', { 1: '每一面', 2: '隔 1 面', 3: '隔 2 面', 4: '隔 3 面' }, String(F.winEvery || 1))}` : ''}
     <div class="tiny">植物</div>${seg('plants', PLANT_OPTS, F.plants || 'none')}
     <div class="tiny">其他</div><div class="row wrap">${chk('ac', '冷氣室外機')}${chk('awning', '雨遮')}${chk('stair', '外掛樓梯')}${chk('core', '對稱公寓（中央樓梯間）')}</div>
     ${F.stair ? `<div class="tiny">樓梯樣式</div>${seg('stairStyle', { nyc: '紐約防火梯', spiral: '旋轉鐵梯' }, F.stairStyle === 'spiral' ? 'spiral' : 'nyc')}` : ''}
@@ -3048,6 +3164,8 @@ function zoneHTML() {
   <label class="f">名稱<input type="text" data-zk="label" value="${esc(z.label || '')}"></label>
   <div><div class="tiny">用途</div><div class="seg" style="margin-top:4px;flex-wrap:wrap">${Object.entries(ZONES).map(([k, v]) => `<button data-act="zkind" data-k="${k}" class="${z.kind === k ? 'on' : ''}">${v.label}</button>`).join('')}</div></div>
   <div class="row"><span class="tiny">顏色</span><input type="color" data-zk="color" value="${z.color}"></div>
+  ${z.kind === 'sidewalk' || z.kind === 'walk' || z.kind === 'plaza' ? `<div><div class="tiny">地面紋理</div><div class="seg" style="margin-top:4px;flex-wrap:wrap">${Object.entries(SW_PATS).map(([k, v]) => `<button data-act="zpat" data-k="${k}" class="${(z.pat || ZONES[z.kind]?.pat) === k ? 'on' : ''}">${v.label}</button>`).join('')}</div></div>` : ''}
+  ${z.kind === 'sidewalk' ? `<div><div class="tiny">沿人行道擺放（再按一次會重新排）</div><div class="row wrap" style="margin-top:4px">${Object.entries(SW_FURN).map(([k, [n]]) => `<button class="btn" data-act="zfurn" data-k="${k}">${n}${S.state.props.some(q => q.planId === `sw:${z.id}:${k}`) ? ' ✓' : ''}</button>`).join('')}<button class="btn" data-act="zfurnClear">清除擺設</button></div></div>` : ''}
   ${z.kind === 'sidewalk' ? `<label class="rng">比路面高 ${z.height || 0} cm<input type="range" min="0" max="30" step="1" value="${z.height || 0}" data-zk="height"></label>${z.gen && S.state.roads.some(r => r.id === z.gen.road) ? `<label class="rng">寬度 ${fmt(z.gen.width)} m<input type="range" min="1" max="8" step="0.5" value="${z.gen.width}" data-zk="gwidth"></label>` : ''}<p class="tip" style="margin:0">放在人行道上的樹、長椅、路燈會跟著檯面高度。</p>` : ''}
   <p class="tip">拖曳區域可移動；拖曳紅點改形狀；拖曳白點新增轉角；雙擊紅點刪除轉角。</p>
   <div class="row wrap"><button class="btn" data-act="zdup">複製</button><button class="btn danger" data-act="zdel">刪除</button></div></section>`;
@@ -3216,6 +3334,9 @@ async function rightAct(a, t) {
     else { st.props.forEach(q => { if (q.group === gid) delete q.group; }); renderRight(); }
     changed();
   }
+  else if (a === 'zpat') { const z = st.zones.find(q => q.id === sel.id); commit(); z.pat = t.dataset.k; z.color = SW_PATS[t.dataset.k].color; rebuildZones(); changed({ right: true }); }
+  else if (a === 'zfurn') { const z = st.zones.find(q => q.id === sel.id); commit(); const n = furnishSidewalk(z, t.dataset.k); rebuildProps(); changed({ right: true }); toast(n ? `已沿人行道放好${SW_FURN[t.dataset.k][0]}，每一個都可以單獨挪動或刪除` : '這段人行道太短，放不下'); }
+  else if (a === 'zfurnClear') { const z = st.zones.find(q => q.id === sel.id); commit(); st.props = st.props.filter(q => !String(q.planId || '').startsWith(`sw:${z.id}:`)); rebuildProps(); changed({ right: true }); }
   else if (a === 'zkind') { const z = st.zones.find(q => q.id === sel.id); commit(); const old = z.kind; z.kind = t.dataset.k; if (z.color === ZONES[old]?.color) z.color = ZONES[z.kind].color; if (!z.label || z.label === ZONES[old]?.label) z.label = ZONES[z.kind].label; rebuildZones(); changed({ right: true }); }
   else if (a === 'inspEdit') inspEditModal(P.inspirations.find(q => q.id === sel.id));
   else if (a === 'inspUnpin') deleteSel();
