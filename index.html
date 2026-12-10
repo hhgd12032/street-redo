@@ -1,0 +1,2083 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>如果這條街可以重來</title>
+<meta name="claude:search" content="可以長期慢慢玩的虛擬街區沙盤。在 3D 街區模型上加坡屋頂、種行道樹、放包裹取件區、把自己拍的照片貼到牆面，並存成不同改造方案比較。像建築模型桌與城市建造遊戲的結合，介面為繁體中文。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+}}
+</script>
+<style>
+/* VOICE  安靜、手作感的街區模型桌：一般人看得懂的動詞
+   IDEA   建築系的白色量體模型放在木桌上，旁邊散著照片和便利貼
+   PICTURE 中央的 3D 街區就是畫面本身
+   COLOUR 桌面暖灰、紙白面板、墨色字、朱紅（紅磚／招牌）當唯一強調色
+   TYPE   Noto Sans TC，四種字級；LAYOUT 左工具、中模型、右設定 */
+:root{--bg:#e6e0d4;--paper:#fbfaf7;--paper2:#f3f0ea;--ink:#1f1d1a;--mute:#6b655c;--line:#dcd5c8;--acc:#cf4426;--acc-soft:#f7e2db;--ok:#3f7a4a;--warn:#b7861b;color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+h2{font-size:20px;line-height:1.2;margin:2px 0 6px}
+h3{font-size:13px;margin:0 0 8px;color:var(--mute);font-weight:500}
+.hidden{display:none!important}
+.tiny{font-size:12px;color:var(--mute)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:#bdb4a4}
+.btn:focus-visible,.seg button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:500}
+.btn.pri:hover{background:#b93a1f}
+.btn.danger{color:var(--acc)}
+.btn.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;background:#fff;overflow:hidden}
+.seg button{border:0;background:none;padding:6px 10px;min-height:32px;cursor:pointer;white-space:nowrap}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on{background:var(--ink);color:#fff}
+.row{display:flex;gap:8px;align-items:center}
+.row.wrap{flex-wrap:wrap}
+.badge{display:inline-block;font-size:11px;padding:1px 7px;border-radius:99px;background:var(--paper2);border:1px solid var(--line);color:var(--mute);margin-right:4px;white-space:nowrap}
+.badge.warn{background:#fbf0d2;border-color:#ecd48f;color:#7a5a0c}
+.badge.acc{background:var(--acc-soft);border-color:#efc2b4;color:#9a321b}
+input[type=text],input[type=number],select{width:100%;min-height:34px;padding:5px 9px;border:1px solid var(--line);border-radius:8px;background:#fff}
+input[type=color]{width:38px;height:34px;padding:2px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer}
+input[type=range]{width:100%;accent-color:var(--acc)}
+label.f{display:grid;gap:3px;font-size:12px;color:var(--mute)}
+label.rng{display:grid;grid-template-columns:62px 1fr;gap:8px;align-items:center;font-size:12px;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#top{height:54px;display:flex;align-items:center;gap:10px;padding:0 12px;background:var(--paper);border-bottom:1px solid var(--line);position:relative;z-index:5}
+.logo{border:0;background:none;font-weight:700;font-size:15px;cursor:pointer;display:flex;align-items:center;gap:8px;padding:4px 6px;white-space:nowrap}
+.logo svg{flex:none}
+.pname{max-width:200px;border:1px solid transparent!important;background:transparent!important;font-weight:500}
+.pname:hover,.pname:focus{border-color:var(--line)!important;background:#fff!important}
+.scsel{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mute);white-space:nowrap}
+.scsel select{width:auto;min-width:130px;color:var(--ink)}
+.grow{flex:1}
+.ibtn{width:36px;padding:0;font-size:17px}
+.menu{position:relative}
+.pop{position:absolute;right:0;top:40px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(40,30,20,.15);padding:6px;display:grid;min-width:230px;z-index:20}
+.pop button{text-align:left;border:0;background:none;padding:9px 10px;border-radius:7px;cursor:pointer}
+.pop button:hover{background:var(--paper2)}
+.mob{display:none}
+#peekBtn.active{background:var(--ink);color:#fff}
+</style>
+<header id="top">
+  <button class="logo" id="homeBtn" title="回到首頁">
+    <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x="1" y="15" width="24" height="10" rx="2" fill="#d8cfbf"/><path d="M4 15V7l5-3 5 3v8zM15 15V10h7v5z" fill="#fff" stroke="#1f1d1a" stroke-width="1.3"/><circle cx="19" cy="7" r="3" fill="#cf4426"/></svg>
+    <span>如果這條街可以重來</span>
+  </button>
+  <input id="pname" class="pname" type="text" aria-label="專案名稱">
+  <label class="scsel">方案 <select id="scSelect" aria-label="目前方案"></select></label>
+  <button id="dupTop" class="btn" title="把目前方案複製成新方案">複製方案</button>
+  <button id="peekBtn" class="btn" title="按住不放可暫時看現況（也可按住 C 鍵）">按住看現況</button>
+  <div class="grow"></div>
+  <button id="undoBtn" class="btn ibtn" title="復原（Ctrl+Z）" aria-label="復原">↶</button>
+  <button id="redoBtn" class="btn ibtn" title="重做（Ctrl+Shift+Z）" aria-label="重做">↷</button>
+  <div class="seg" id="viewSeg"><button data-v="3d" class="on">3D 斜視</button><button data-v="top">俯視</button></div>
+  <button id="estBtn" class="btn" title="把高度為估算的建物標成黃色">標示估算</button>
+  <div class="menu">
+    <button id="exportBtn" class="btn">匯出／匯入 ▾</button>
+    <div id="exportMenu" class="pop hidden">
+      <button data-e="backup">匯出完整備份（含照片）</button>
+      <button data-e="import">匯入備份檔…</button>
+      <button data-e="png">輸出目前視角圖片（PNG）</button>
+    </div>
+  </div>
+  <span id="saveState" class="tiny"></span>
+  <button id="tglL" class="btn mob">工具</button>
+  <button id="tglR" class="btn mob">設定</button>
+</header>
+
+<style>
+#app{display:grid;grid-template-columns:272px minmax(0,1fr) 320px;height:calc(100% - 54px)}
+aside{background:var(--paper);overflow-y:auto;overscroll-behavior:contain}
+#left{border-right:1px solid var(--line)}
+#right{border-left:1px solid var(--line)}
+.sec{padding:14px;border-bottom:1px solid var(--line)}
+.sec:last-child{border-bottom:0}
+.sclist{display:grid;gap:4px;margin-bottom:8px}
+.scitem{display:flex;align-items:center;gap:8px;text-align:left;border:1px solid transparent;background:none;border-radius:8px;padding:8px 10px;cursor:pointer;width:100%}
+.scitem:hover{background:var(--paper2)}
+.scitem.on{background:#fff;border-color:var(--ink);font-weight:500}
+.scitem .dot{width:9px;height:9px;border-radius:50%;background:#bdb4a4;flex:none}
+.scitem.on .dot{background:var(--acc)}
+.scitem.base .dot{background:var(--ink)}
+.syncbar{background:#fbf0d2;border:1px solid #ecd48f;border-radius:8px;padding:8px 10px;font-size:12px;margin-top:8px;display:grid;gap:6px}
+.palette{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.pal{display:grid;justify-items:center;gap:2px;padding:8px 4px 6px;border:1px solid var(--line);border-radius:10px;background:#fff;cursor:pointer;font-size:12px}
+.pal:hover{border-color:var(--acc)}
+.pal.on{border-color:var(--acc);background:var(--acc-soft)}
+.pal svg{width:34px;height:30px}
+.sub{font-size:12px;color:var(--mute);margin:12px 0 6px}
+.plist{display:grid;gap:4px}
+.pitem{display:flex;gap:8px;align-items:center;border:1px solid transparent;background:none;text-align:left;padding:4px;border-radius:8px;cursor:pointer;font-size:12px;width:100%}
+.pitem:hover{background:var(--paper2)}
+.pitem img,.pitem .ph0{width:44px;height:32px;object-fit:cover;border-radius:4px;background:var(--line);flex:none}
+.empty{font-size:12px;color:var(--mute);background:var(--paper2);border-radius:8px;padding:10px}
+.attr{font-size:11px;color:var(--mute)}
+.attr a{color:inherit}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:12px}
+.kv span:nth-child(odd){color:var(--mute)}
+.tabs{position:sticky;top:0;z-index:2;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--paper);border-bottom:1px solid var(--line)}
+.tabs button{border:0;background:none;padding:12px 2px 10px;cursor:pointer;font-weight:500;color:var(--mute);border-bottom:2px solid transparent;position:relative;white-space:nowrap}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--acc)}
+.dot2{position:absolute;top:8px;right:8px;width:7px;height:7px;border-radius:50%;background:var(--warn)}
+.ilist{display:grid;gap:8px;margin-top:12px}
+.icard{border:1px solid var(--line);border-radius:10px;background:#fff;padding:8px;display:grid;gap:6px}
+.icard .ih{display:flex;gap:8px;align-items:flex-start;cursor:pointer}
+.icard img,.icard .ph0{width:64px;height:48px;object-fit:cover;border-radius:6px;background:var(--paper2);flex:none}
+.icard b{display:block;font-size:13px}.icard span{font-size:12px;color:var(--mute);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.icard .btn{min-height:30px;padding:4px 9px;font-size:12px}
+textarea{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:#fff;font:inherit;resize:vertical}
+.ibox{display:grid;place-items:center;min-height:120px;max-height:260px;background:var(--paper2);border-radius:10px;overflow:hidden}
+.ibox img{max-width:100%;max-height:260px;display:block}
+.bigimg{width:100%;border-radius:10px;display:block;background:var(--paper2)}
+</style>
+<main id="app">
+<aside id="left">
+  <nav class="tabs" id="ltabs"><button data-tab="build" class="on">搭建</button><button data-tab="plan">方案<i id="planDot" class="dot2 hidden"></i></button><button data-tab="photo">照片</button><button data-tab="insp">旅行靈感</button></nav>
+  <div data-pane="build">
+    <section class="sec">
+      <h3>街道物件</h3><div class="palette" id="palProps"></div>
+      <div class="sub">鄰里取件區</div><div class="palette" id="palKit"></div>
+      <div class="sub">屋頂與建物</div><div class="palette" id="palBuild"></div>
+      <div class="sub">道路與地面</div><div class="palette" id="palZones"></div>
+      <p class="tip" style="margin-top:14px">點一個工具，再到街區上點一下（道路與房子用拖曳）。放好的東西都能直接點選，再到右側修改。</p>
+    </section>
+  </div>
+  <div data-pane="plan" class="hidden">
+    <section class="sec">
+      <h3>方案</h3>
+      <div class="sclist" id="scList"></div>
+      <div class="row wrap">
+        <button class="btn pri" data-act="dupSc">複製成新方案</button>
+        <button class="btn" data-act="renSc">改名</button>
+        <button class="btn danger" data-act="delSc">刪除</button>
+      </div>
+      <div id="syncBox"></div>
+    </section>
+    <section class="sec"><h3>街區資料</h3><div id="dataBox"></div></section>
+  </div>
+  <div data-pane="photo" class="hidden"><section class="sec"><h3>這個方案的照片</h3><div class="plist" id="photoList"></div></section></div>
+  <div data-pane="insp" class="hidden"><section class="sec"><h3>旅行靈感</h3><p class="tip">把旅行時看到的好點子存下來，可以釘在街區上的某個位置。靈感屬於整個專案，每個方案都看得到。</p><button class="btn pri" data-act="inspAdd">新增靈感</button><div id="inspList" class="ilist"></div></section></div>
+</aside>
+
+<style>
+#stage{position:relative;overflow:hidden;background:var(--bg);touch-action:none}
+#c{display:block;width:100%;height:100%}
+#hint{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:rgba(31,29,26,.86);color:#fff;font-size:13px;padding:7px 14px;border-radius:99px;max-width:calc(100% - 28px);text-align:center;pointer-events:none}
+#compass{position:absolute;right:14px;top:14px;width:42px;height:42px;border-radius:50%;background:var(--paper);border:1px solid var(--line);display:grid;place-items:center;pointer-events:none}
+#peekBadge{position:absolute;left:14px;top:14px;background:var(--ink);color:#fff;padding:6px 12px;border-radius:8px;font-weight:500}
+#scBadge{position:absolute;left:14px;top:14px;background:rgba(251,250,247,.92);border:1px solid var(--line);padding:5px 11px;border-radius:8px;font-size:13px}
+#modeBar{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:var(--acc);color:#fff;border-radius:10px;padding:6px 6px 6px 14px;display:flex;gap:12px;align-items:center;box-shadow:0 6px 18px rgba(0,0,0,.18);max-width:calc(100% - 140px);font-weight:500}
+#modeBar .btn{min-height:30px;border-color:#fff;color:var(--ink)}
+#loading{position:absolute;inset:0;display:grid;place-items:center;background:rgba(230,224,212,.7);font-size:15px}
+</style>
+<section id="stage">
+  <canvas id="c"></canvas>
+  <div id="scBadge"></div>
+  <div id="peekBadge" class="hidden">正在看：現況（放開回到方案）</div>
+  <div id="compass"><svg width="30" height="30" viewBox="-15 -15 30 30" id="compassSvg"><path d="M0-12 5 3 0 0-5 3z" fill="#cf4426"/><path d="M0 12 5-3 0 0-5-3z" fill="#bdb4a4"/><text y="-4" x="0" font-size="0"></text></svg></div>
+  <div id="modeBar" class="hidden"><span id="modeTxt"></span><button id="modeDone" class="btn">完成</button></div>
+  <div id="hint"></div>
+  <div id="loading" class="hidden">載入中…</div>
+</section>
+
+<style>
+.ph{padding:14px 14px 10px;border-bottom:1px solid var(--line)}
+.kicker{font-size:12px;color:var(--mute)}
+.walls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.walls button{justify-content:flex-start}
+.wallhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;font-weight:500}
+.wallbox{background:var(--paper2);border:1px solid var(--line);border-radius:10px;padding:10px;margin:10px 0 4px;display:grid;place-items:center}
+#wallCv{touch-action:none;cursor:grab;max-width:100%}
+.layers{display:grid;gap:6px;margin-top:10px}
+.layer{border:1px solid var(--line);border-radius:10px;background:#fff;padding:8px;display:grid;gap:8px}
+.layer.sel{border-color:var(--ink)}
+.lh{display:flex;gap:8px;align-items:center;cursor:pointer;font-size:12px}
+.lh img{width:52px;height:38px;object-fit:cover;border-radius:5px;flex:none;background:var(--line)}
+details summary{cursor:pointer;font-size:12px;color:var(--mute);padding:2px 0}
+details[open]{display:grid;gap:6px}
+.sw{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.sw button{width:28px;height:28px;border-radius:7px;border:1px solid rgba(0,0,0,.15);cursor:pointer;padding:0}
+.sw button.on{outline:2px solid var(--acc);outline-offset:2px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.steps{margin:0;padding-left:20px;display:grid;gap:6px}
+.steps li::marker{color:var(--acc);font-weight:700}
+.tip{font-size:12px;color:var(--mute);margin:0 0 8px}
+.lnk{color:var(--ink);font-size:13px}
+</style>
+<aside id="right"></aside>
+</main>
+
+<style>
+.overlay{position:fixed;inset:0;z-index:30;background:var(--bg);overflow-y:auto}
+.home{max-width:1060px;margin:0 auto;padding:clamp(24px,5vw,56px) 20px 40px}
+.hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:32px;align-items:center}
+.hero h1{font-size:clamp(32px,4.6vw,50px);line-height:1.08;margin:0 0 14px;text-wrap:balance}
+.hero p{font-size:16px;color:var(--mute);max-width:34em;margin:0 0 22px}
+.hero svg{width:100%;height:auto;display:block}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:30px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:18px;display:grid;gap:8px;align-content:start;text-align:left;cursor:pointer}
+.card:hover{border-color:var(--ink)}
+.card b{font-size:16px}
+.card span{color:var(--mute);font-size:13px}
+.plist2{display:grid;gap:8px;margin-top:12px}
+.prow{display:flex;align-items:center;gap:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.prow .grow{cursor:pointer}
+@media(max-width:980px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.hero{grid-template-columns:1fr}.cards{grid-template-columns:1fr}}
+.note{margin-top:16px;background:#fbf0d2;border:1px solid #ecd48f;border-radius:10px;padding:10px 14px;font-size:13px}
+</style>
+<div id="home" class="overlay hidden">
+  <div class="home">
+    <div class="hero">
+      <div>
+        <h1>如果這條街<br>可以重來</h1>
+        <p>一張可以長期慢慢玩的街區沙盤。從真實街區或一塊空地開局，加坡屋頂、種一排大樹、在轉角放取件區，貼上自己拍的照片，把每一次改造存成方案。</p>
+        <div class="row wrap">
+          <button class="btn pri" data-h="demo" style="min-height:44px;padding:0 18px">打開示範街區</button>
+          <button class="btn" data-h="blank" style="min-height:44px;padding:0 18px">從空白街區開始</button>
+        </div>
+      </div>
+      <svg viewBox="0 0 520 340" aria-hidden="true">
+        <defs><linearGradient id="tb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9cfbd"/><stop offset="1" stop-color="#cbbfa9"/></linearGradient></defs>
+        <path d="M20 230 260 110 500 230 260 350z" fill="url(#tb)"/>
+        <path d="M60 230 260 130 460 230 260 330z" fill="#efeae1"/>
+        <path d="M150 185 260 240 370 185" fill="none" stroke="#d6cfc2" stroke-width="22"/>
+        <path d="M200 160 310 215" fill="none" stroke="#d6cfc2" stroke-width="14"/>
+        <path d="M285 250 335 225 365 240 315 265z" fill="#e3b98f"/>
+        <g stroke="#1f1d1a" stroke-width="1.2" stroke-linejoin="round">
+          <path d="M120 200 160 180 200 200 160 220z" fill="#fff"/><path d="M120 200V140l40-20v60zM160 180V120l40 20v60z" fill="#f4f1ea"/><path d="M120 140 160 120 200 140 160 160z" fill="#fff"/><path d="M120 140 160 160 200 140V200L160 220 120 200z" fill="#fbfaf6"/>
+          <path d="M215 140 255 120 295 140 255 160z" fill="#fff"/><path d="M215 140V70l40-20v70zM255 120V50l40 20v70z" fill="#efeae1"/><path d="M215 70 255 50 295 70 255 90z" fill="#fff"/><path d="M215 70 255 90V160L215 140z" fill="#f7f4ee"/><path d="M255 90 295 70V140L255 160z" fill="#e8e2d6"/>
+          <path d="M330 205 370 185 410 205 370 225z" fill="#fff"/><path d="M330 205V165l40 20v40zM370 225V185l40-20v40z" fill="#c95a3c"/><path d="M330 165 370 145 410 165 370 185z" fill="#f4e9e2"/>
+          <path d="M340 185 362 196V214L340 203z" fill="#fff6dc"/>
+        </g>
+        <g><rect x="306" y="230" width="2.5" height="14" fill="#7a5a40"/><circle cx="307" cy="226" r="9" fill="#6f9a5b"/><rect x="336" y="238" width="2.5" height="14" fill="#7a5a40"/><circle cx="337" cy="234" r="9" fill="#7aa35f"/></g>
+        <g transform="translate(395 92) rotate(6)"><rect width="74" height="56" fill="#fff" stroke="#d6cfc2"/><rect x="5" y="5" width="64" height="38" fill="#b9c4b0"/><rect x="5" y="25" width="64" height="18" fill="#cf4426"/></g>
+      </svg>
+    </div>
+    <div class="cards">
+      <button class="card" data-h="demo"><b>打開示範街區</b><span>一個虛構的巷口，有一排老公寓、一張範例照片和一個範例方案，可以直接玩。</span></button>
+      <button class="card" data-h="blank"><b>從空白街區開始</b><span>從一塊空地開始，拖曳畫道路、拉出房子、加減樓層，慢慢搭出自己的社區。</span></button>
+      <button class="card" data-h="map"><b>用真實街區開局</b><span>在地圖上點你熟悉的路口，自動抓開放地圖的道路與建物，再貼上自己拍的照片。</span></button>
+      <button class="card" data-h="import"><b>匯入備份檔</b><span>把之前匯出的專案（含照片與靈感）完整還原。</span></button>
+    </div>
+    <div id="homeNote"></div>
+    <h3 style="margin-top:34px">我的專案</h3>
+    <div class="plist2" id="projList"></div>
+  </div>
+</div>
+
+<style>
+#mapScreen{display:grid;grid-template-columns:340px minmax(0,1fr)}
+.mside{background:var(--paper);border-right:1px solid var(--line);padding:18px;display:grid;gap:14px;align-content:start;overflow-y:auto}
+#lmap{height:100vh;background:#ddd}
+.res{display:grid;gap:4px;max-height:220px;overflow-y:auto}
+.res button{text-align:left;border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 9px;cursor:pointer;font-size:12px}
+.res button:hover{border-color:var(--ink)}
+#mStatus{font-size:13px;min-height:20px}
+.steps2{display:grid;gap:6px}
+.step{display:grid;grid-template-columns:72px 1fr;gap:8px;font-size:12px;padding:7px 10px;border-radius:8px;background:var(--paper2);border:1px solid var(--line)}
+.step span{color:var(--mute)}
+.step.ok{background:#e8f2e6;border-color:#bcd8b5}.step.ok span{color:#2f6a37}
+.step.fail{background:var(--acc-soft);border-color:#efc2b4}.step.fail span{color:#9a321b}
+.step.wait span::after{content:'';display:inline-block;width:10px;height:10px;margin-left:6px;border:2px solid var(--line);border-top-color:var(--acc);border-radius:50%;animation:spin .8s linear infinite;vertical-align:-1px}
+@keyframes spin{to{transform:rotate(360deg)}}
+#mActions .box{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px;display:grid;gap:8px}
+#mActions .box p{margin:0;font-size:13px}
+#mActions details{font-size:12px;color:var(--mute)}
+.pin{width:18px;height:18px;border-radius:50%;background:#cf4426;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+@media(max-width:760px){#mapScreen{grid-template-columns:1fr;grid-template-rows:auto 60vh}#lmap{height:60vh}}
+</style>
+<div id="mapScreen" class="overlay hidden">
+  <div class="mside">
+    <div class="row"><button class="btn" data-m="back">← 返回</button></div>
+    <div><h2>選一個路口</h2><p class="tip">搜尋地址或路名，或直接在地圖上點你想改造的路口。紅框就是專案範圍，可拖曳紅點移動。</p></div>
+    <form id="mSearch" class="row"><input type="text" id="mQ" placeholder="例如：師大路 龍泉街口" aria-label="搜尋地點"><button class="btn" type="submit">搜尋</button></form>
+    <div class="res" id="mRes"></div>
+    <label class="f">範圍大小：約 <b id="mSizeV">180</b> 公尺見方<input type="range" id="mSize" min="80" max="320" step="10" value="180"></label>
+    <label class="f">專案名稱<input type="text" id="mName" value="我的路口"></label>
+    <button class="btn pri" id="mGo" style="min-height:44px">建立專案（抓取 OpenStreetMap 資料）</button>
+    <div id="mSteps" class="steps2"></div>
+    <div id="mStatus"></div>
+    <div id="mActions"></div>
+    <div id="mNotice"></div>
+    <p class="attr">地圖與資料：© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> 貢獻者（ODbL）。搜尋：Nominatim。建物資料：Overpass API。</p>
+  </div>
+  <div id="lmap"></div>
+</div>
+
+<style>
+#modal{position:fixed;inset:0;z-index:50;background:rgba(31,29,26,.45);display:grid;place-items:center;padding:20px}
+.mbox{background:var(--paper);border-radius:14px;padding:20px;max-width:min(620px,96vw);max-height:92vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.25);display:grid;gap:12px}
+.mbox p{margin:0;color:var(--mute)}
+.mbox.wide{max-width:min(960px,96vw)}
+.rbox{display:grid;place-items:center;background:#2a2723;border-radius:10px;padding:10px}
+#rcv{touch-action:none;cursor:crosshair}
+.chk{display:flex;gap:8px;align-items:center;padding:6px 0}
+#toast{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:60;display:grid;gap:8px;justify-items:center;pointer-events:none}
+.tst{background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;display:flex;gap:12px;align-items:center;pointer-events:auto;box-shadow:0 8px 24px rgba(0,0,0,.2);max-width:92vw}
+.tst button{background:#fff;color:var(--ink);border:0;border-radius:6px;padding:5px 10px;cursor:pointer;font-weight:500;white-space:nowrap}
+@media(max-width:900px){
+  #app{grid-template-columns:minmax(0,1fr)}
+  #left,#right{position:fixed;top:54px;bottom:0;width:min(330px,88vw);z-index:8;box-shadow:0 0 30px rgba(0,0,0,.2);display:none}
+  #left{left:0}#right{right:0}
+  #left.open,#right.open{display:block}
+  .mob{display:inline-flex}
+  .logo span,.scsel,#estBtn,#saveState{display:none}
+  #top{gap:6px;overflow-x:auto}
+}
+</style>
+<div id="modal" class="hidden"><div class="mbox" id="mbox"></div></div>
+<div id="toast"></div>
+<input type="file" id="fileImg" accept="image/*" hidden>
+<input type="file" id="fileImport" accept=".json,application/json" hidden>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+{
+/* ================= 基本工具 ================= */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const FLOOR = 3.2, GROUND_H = 3.6, DEFAULT_WALL = '#f6f4ef', DEFAULT_ROOF = '#fbfaf7';
+const fmt = n => (Math.round(n * 10) / 10).toString();
+const IS_FILE = location.protocol === 'file:';
+const IS_PREVIEW = /claude|anthropic/i.test(location.hostname);
+
+/* ================= 本機儲存（IndexedDB） ================= */
+const DB = {
+  db: null, ok: true, mem: { p: new Map(), i: new Map() },
+  async open() {
+    try {
+      this.db = await new Promise((res, rej) => {
+        const r = indexedDB.open('street-redo', 1);
+        r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains('projects')) d.createObjectStore('projects', { keyPath: 'id' }); if (!d.objectStoreNames.contains('images')) d.createObjectStore('images'); };
+        r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+      });
+    } catch (e) { this.ok = false; console.warn('IndexedDB 無法使用', e); }
+  },
+  _t(store, mode, fn) {
+    return new Promise((res, rej) => {
+      const t = this.db.transaction(store, mode); const r = fn(t.objectStore(store));
+      t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error);
+    });
+  },
+  allProjects() { return this.ok ? this._t('projects', 'readonly', s => s.getAll()) : Promise.resolve([...this.mem.p.values()]); },
+  getProject(id) { return this.ok ? this._t('projects', 'readonly', s => s.get(id)) : Promise.resolve(structuredClone(this.mem.p.get(id))); },
+  putProject(p) { if (!this.ok) { this.mem.p.set(p.id, structuredClone(p)); return Promise.resolve(); } return this._t('projects', 'readwrite', s => s.put(p)); },
+  delProject(id) { if (!this.ok) { this.mem.p.delete(id); return Promise.resolve(); } return this._t('projects', 'readwrite', s => s.delete(id)); },
+  putImg(id, b) { if (!this.ok) { this.mem.i.set(id, b); return Promise.resolve(); } return this._t('images', 'readwrite', s => s.put(b, id)); },
+  getImg(id) { return this.ok ? this._t('images', 'readonly', s => s.get(id)) : Promise.resolve(this.mem.i.get(id)); },
+  delImg(id) { if (!this.ok) { this.mem.i.delete(id); return Promise.resolve(); } return this._t('images', 'readwrite', s => s.delete(id)); },
+};
+
+/* ================= 照片快取 ================= */
+const IMG = new Map();
+const imgLoading = new Map();
+function getImgEntry(id) {
+  if (!id) return Promise.resolve(null);
+  if (IMG.has(id)) return Promise.resolve(IMG.get(id));
+  if (imgLoading.has(id)) return imgLoading.get(id);
+  const pr = (async () => {
+    const blob = await DB.getImg(id); if (!blob) return null;
+    const url = URL.createObjectURL(blob); const img = new Image(); img.src = url;
+    try { await img.decode(); } catch (e) { return null; }
+    const tex = new THREE.Texture(img); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; tex.needsUpdate = true;
+    const e = { url, img, tex }; IMG.set(id, e); return e;
+  })();
+  imgLoading.set(id, pr); pr.finally(() => imgLoading.delete(id));
+  return pr;
+}
+async function storeCanvas(cv) {
+  const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.88));
+  const id = uid('img_'); await DB.putImg(id, blob); await getImgEntry(id);
+  return { id, w: cv.width, h: cv.height };
+}
+async function storeFile(file, max = 2048) {
+  const bmp = await createImageBitmap(file);
+  let w = bmp.width, h = bmp.height; const s = Math.min(1, max / Math.max(w, h)); w = Math.round(w * s); h = Math.round(h * s);
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h; cv.getContext('2d').drawImage(bmp, 0, 0, w, h);
+  return storeCanvas(cv);
+}
+
+/* ================= 幾何工具 ================= */
+function polyArea(p) { let a = 0; for (let i = 0; i < p.length; i++) { const [x1, z1] = p[i], [x2, z2] = p[(i + 1) % p.length]; a += x1 * z2 - x2 * z1; } return a / 2; }
+function pip(x, z, p) { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [xi, zi] = p[i], [xj, zj] = p[j]; if (((zi > z) !== (zj > z)) && (x < (xj - xi) * (z - zi) / (zj - zi) + xi)) c = !c; } return c; }
+function centroid(p) { let x = 0, z = 0; p.forEach(q => { x += q[0]; z += q[1]; }); return [x / p.length, z / p.length]; }
+function cleanPoly(pts) {
+  const out = [];
+  for (const q of pts) { const l = out[out.length - 1]; if (!l || Math.hypot(q[0] - l[0], q[1] - l[1]) > 0.08) out.push([+q[0].toFixed(2), +q[1].toFixed(2)]); }
+  while (out.length > 2 && Math.hypot(out[0][0] - out[out.length - 1][0], out[0][1] - out[out.length - 1][1]) < 0.08) out.pop();
+  return out;
+}
+function wallsOf(b) {
+  const p = b.footprint, n = p.length, out = [];
+  for (let i = 0; i < n; i++) {
+    const a = p[i], c = p[(i + 1) % n]; const dx = c[0] - a[0], dz = c[1] - a[1]; const len = Math.hypot(dx, dz) || 0.01;
+    let nx = dz / len, nz = -dx / len; const mx = (a[0] + c[0]) / 2, mz = (a[1] + c[1]) / 2;
+    if (pip(mx + nx * 0.05, mz + nz * 0.05, p)) { nx = -nx; nz = -nz; }
+    const rx = nz, rz = -nx; const leftIsA = (dx * rx + dz * rz) > 0;
+    out.push({ L: leftIsA ? a : c, R: leftIsA ? c : a, len, n: [nx, nz] });
+  }
+  return out;
+}
+function makeProj(lat0, lon0) {
+  const kx = 111320 * Math.cos(lat0 * Math.PI / 180), kz = 110540;
+  return { fwd: (lat, lon) => [(lon - lon0) * kx, -(lat - lat0) * kz], inv: (x, z) => [lat0 - z / kz, lon0 + x / kx] };
+}
+
+/* ================= 定義：材質、物件、地面 ================= */
+const MATS = { paint: { label: '粉刷', tile: 1 }, tile: { label: '磁磚', tile: 0.9 }, brick: { label: '紅磚', tile: 1.2 }, concrete: { label: '清水模', tile: 2.4 }, glass: { label: '玻璃', tile: 3.2 } };
+const SWATCH = ['#f6f4ef', '#ebe2d0', '#d8cab0', '#e7c9b2', '#c8d2d4', '#b9c4ae', '#f0d27a', '#b9573c', '#7c8186', '#3f5a6b'];
+const PROPS = {
+  tree: { label: '大樹', name: '大樹', color: '#6f9a5b' },
+  planter: { label: '花台', name: '花台', color: '#7ea661' },
+  bench: { label: '長椅', name: '長椅', color: '#a0714f' },
+  lamp: { label: '路燈', name: '路燈', color: '#3d4246' },
+  sign: { label: '招牌', name: '招牌', color: '#cf4426' },
+  locker: { label: '包裹櫃', name: '包裹櫃', color: '#4d7f94' },
+  canopy: { label: '雨棚', name: '雨棚', color: '#f2efe8' },
+  glow: { label: '矮燈', name: '矮燈', color: '#3d4246' },
+};
+const STREET_SET = ['tree', 'planter', 'bench', 'lamp', 'sign'], KIT_SET = ['locker', 'canopy', 'glow'];
+const ROOF_DEF = { type: 'gable', pitch: 30, color: '#9a4f3c', dormer: 0, dside: 'a', rot: 0 };
+const ROOF_SW = ['#9a4f3c', '#b86b4b', '#5b6f7c', '#3f6e8c', '#6a7d5a', '#4a4a4a', '#c9b79c', '#eeebe4'];
+const ZONES = {
+  walk: { label: '步行區', color: '#e3b98f', pat: 'paver' },
+  plaza: { label: '街角廣場', color: '#d9cdb8', pat: 'plaza' },
+  park: { label: '停車區', color: '#a3a7ab', pat: 'parking' },
+  green: { label: '綠地', color: '#9cbc83', pat: 'grass' },
+};
+const PAT_TILE = { paver: 1.6, plaza: 4, parking: 5, grass: 3 };
+const HSRC = { 'osm-height': 'OSM 標註高度', 'osm-levels': '依 OSM 樓層推算', 'estimate': '估算（OSM 無高度資料）', 'user': '自行修正', 'user-added': '自行新增（估算）', 'demo': '示範資料' };
+const ICON = {
+  tree: '<svg viewBox="0 0 34 30"><rect x="15.5" y="17" width="3" height="11" fill="#7a5a40"/><circle cx="17" cy="12" r="9" fill="#6f9a5b"/></svg>',
+  planter: '<svg viewBox="0 0 34 30"><rect x="5" y="17" width="24" height="9" rx="1" fill="#cfc8bb"/><circle cx="11" cy="15" r="5" fill="#7ea661"/><circle cx="18" cy="13" r="6" fill="#6f9a5b"/><circle cx="24" cy="15" r="5" fill="#7ea661"/></svg>',
+  bench: '<svg viewBox="0 0 34 30"><rect x="5" y="9" width="24" height="5" fill="#a0714f"/><rect x="5" y="16" width="24" height="4" fill="#a0714f"/><rect x="7" y="20" width="3" height="7" fill="#3d4246"/><rect x="24" y="20" width="3" height="7" fill="#3d4246"/></svg>',
+  lamp: '<svg viewBox="0 0 34 30"><rect x="12" y="5" width="2.5" height="23" fill="#3d4246"/><rect x="12" y="5" width="12" height="2.5" fill="#3d4246"/><rect x="20" y="7" width="7" height="3" fill="#f3d36b"/></svg>',
+  sign: '<svg viewBox="0 0 34 30"><rect x="9" y="14" width="2" height="14" fill="#3d4246"/><rect x="23" y="14" width="2" height="14" fill="#3d4246"/><rect x="5" y="4" width="24" height="12" rx="1" fill="#cf4426"/><rect x="9" y="8" width="16" height="3" fill="#fff"/></svg>',
+  walk: '<svg viewBox="0 0 34 30"><path d="M3 20 17 10 31 20 17 28z" fill="#e3b98f"/><path d="M10 15l14 9M17 10l-7 15M24 15 10 24" stroke="#fff" stroke-width="1"/></svg>',
+  plaza: '<svg viewBox="0 0 34 30"><path d="M3 20 17 10 31 20 17 28z" fill="#d9cdb8"/><circle cx="17" cy="19" r="3" fill="#fff"/></svg>',
+  park: '<svg viewBox="0 0 34 30"><path d="M3 20 17 10 31 20 17 28z" fill="#a3a7ab"/><path d="M10 15l14 9M14 12.5l14 9" stroke="#fff" stroke-width="1.2"/></svg>',
+  green: '<svg viewBox="0 0 34 30"><path d="M3 20 17 10 31 20 17 28z" fill="#9cbc83"/></svg>',
+  locker: '<svg viewBox="0 0 34 30"><rect x="5" y="6" width="24" height="20" fill="#4d7f94"/><path d="M5 12h24M5 18h24M13 6v20M21 6v20" stroke="#fff" stroke-width="1"/><rect x="14" y="13" width="6" height="4" fill="#22313a"/></svg>',
+  canopy: '<svg viewBox="0 0 34 30"><path d="M3 9h28l-2 3H5z" fill="#cfc8bb" stroke="#3d4246"/><path d="M6 12v15M28 12v15" stroke="#3d4246" stroke-width="2"/></svg>',
+  glow: '<svg viewBox="0 0 34 30"><rect x="15" y="12" width="4" height="15" fill="#3d4246"/><circle cx="17" cy="10" r="4" fill="#f3d36b"/></svg>',
+  kit: '<svg viewBox="0 0 34 30"><path d="M2 8h22l-1.5 2.5H3.5z" fill="#cfc8bb" stroke="#3d4246"/><rect x="5" y="12" width="15" height="14" fill="#4d7f94"/><path d="M5 17h15M5 21.5h15M12.5 12v14" stroke="#fff"/><rect x="27" y="16" width="2.5" height="11" fill="#3d4246"/><circle cx="28.3" cy="14" r="3" fill="#f3d36b"/></svg>',
+  roof: '<svg viewBox="0 0 34 30"><path d="M3 15 17 5l14 10z" fill="#9a4f3c"/><rect x="7" y="15" width="20" height="12" fill="#fff" stroke="#1f1d1a"/><rect x="14" y="8.5" width="6" height="5" fill="#fff" stroke="#1f1d1a" stroke-width=".8"/></svg>',
+  house: '<svg viewBox="0 0 34 30"><path d="M6 26V10h16v16z" fill="#fff" stroke="#1f1d1a" stroke-width="1.3"/><path d="M22 10l6-4v16l-6 4" fill="#e8e2d6" stroke="#1f1d1a" stroke-width="1.3"/><path d="M28 3v8M25.5 5.5 28 3l2.5 2.5" stroke="#cf4426" stroke-width="1.6" fill="none"/></svg>',
+  road: '<svg viewBox="0 0 34 30"><path d="M4 26 14 4h6l10 22z" fill="#d3cdc1"/><path d="M17 7v4M17 14v4M17 21v4" stroke="#fff" stroke-width="1.6"/></svg>',
+  building: '<svg viewBox="0 0 34 30"><path d="M8 26V10l9-5 9 5v16z" fill="#fff" stroke="#1f1d1a" stroke-width="1.3"/><path d="M17 5v21" stroke="#1f1d1a" stroke-width="1"/><circle cx="27" cy="22" r="5" fill="#cf4426"/><path d="M27 19.5v5M24.5 22h5" stroke="#fff" stroke-width="1.4"/></svg>',
+};
+
+/* ================= 程序貼圖 ================= */
+const texCache = {};
+function canvasTex(draw, tile) {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); draw(g, 256);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.repeat.set(1 / tile, 1 / tile); t.anisotropy = 4; return t;
+}
+function getTex(kind) {
+  if (texCache[kind]) return texCache[kind];
+  const D = {
+    tile: [(g, s) => { g.fillStyle = '#fff'; g.fillRect(0, 0, s, s); g.strokeStyle = '#d4cfc6'; g.lineWidth = 3; const rh = s / 6; for (let r = 0; r < 6; r++) { g.beginPath(); g.moveTo(0, r * rh); g.lineTo(s, r * rh); g.stroke(); const o = r % 2 ? 64 : 0; for (let x = o; x <= s; x += 128) { g.beginPath(); g.moveTo(x, r * rh); g.lineTo(x, r * rh + rh); g.stroke(); } } }, MATS.tile.tile],
+    brick: [(g, s) => { g.fillStyle = '#fff'; g.fillRect(0, 0, s, s); const rh = s / 8; for (let r = 0; r < 8; r++) { const o = r % 2 ? 32 : 0; for (let x = -64 + o; x < s; x += 64) { g.fillStyle = `hsl(0,0%,${88 + Math.random() * 12}%)`; g.fillRect(x + 3, r * rh + 3, 58, rh - 6); } } g.globalCompositeOperation = 'destination-over'; g.fillStyle = '#f4efe8'; g.fillRect(0, 0, s, s); }, MATS.brick.tile],
+    concrete: [(g, s) => { g.fillStyle = '#f2f2f0'; g.fillRect(0, 0, s, s); for (let i = 0; i < 2500; i++) { g.fillStyle = `rgba(0,0,0,${Math.random() * 0.05})`; g.fillRect(Math.random() * s, Math.random() * s, 2, 2); } g.strokeStyle = '#d6d4d0'; g.lineWidth = 2; g.strokeRect(1, 1, s - 2, s - 2); g.fillStyle = '#cfccc6'; [[40, 40], [216, 40], [40, 216], [216, 216], [128, 128]].forEach(([x, y]) => { g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill(); }); }, MATS.concrete.tile],
+    glass: [(g, s) => { const gr = g.createLinearGradient(0, 0, s, s); gr.addColorStop(0, '#9fb3c2'); gr.addColorStop(1, '#6d8597'); g.fillStyle = gr; g.fillRect(0, 0, s, s); g.fillStyle = '#e6e9eb'; for (let x = 0; x < s; x += 64) g.fillRect(x, 0, 5, s); g.fillRect(0, 0, s, 18); g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(10, 30, 30, 200); }, MATS.glass.tile],
+    paver: [(g, s) => { g.fillStyle = '#fff'; g.fillRect(0, 0, s, s); g.strokeStyle = 'rgba(0,0,0,.13)'; g.lineWidth = 3; for (let r = 0; r < 4; r++) { g.beginPath(); g.moveTo(0, r * 64); g.lineTo(s, r * 64); g.stroke(); const o = r % 2 ? 64 : 0; for (let x = o; x <= s; x += 128) { g.beginPath(); g.moveTo(x, r * 64); g.lineTo(x, r * 64 + 64); g.stroke(); } } }, PAT_TILE.paver],
+    plaza: [(g, s) => { g.fillStyle = '#fff'; g.fillRect(0, 0, s, s); g.strokeStyle = 'rgba(0,0,0,.1)'; g.lineWidth = 3; g.strokeRect(0, 0, s, s); g.strokeRect(s / 2, 0, 0, s); g.strokeRect(0, s / 2, s, 0); }, PAT_TILE.plaza],
+    parking: [(g, s) => { g.fillStyle = '#fff'; g.fillRect(0, 0, s, s); g.fillStyle = 'rgba(255,255,255,1)'; g.fillStyle = '#fbfbfb'; g.fillRect(0, 0, 10, s); g.fillStyle = 'rgba(0,0,0,.08)'; g.fillRect(10, 0, s - 10, s); }, PAT_TILE.parking],
+    rooftile: [(g, s) => { g.fillStyle = '#fff'; g.fillRect(0, 0, s, s); g.fillStyle = 'rgba(0,0,0,.18)'; for (let y = 0; y < s; y += 32) g.fillRect(0, y, s, 4); g.fillStyle = 'rgba(0,0,0,.07)'; for (let y = 0; y < s; y += 32) for (let x = (y / 32 % 2) * 24; x < s; x += 48) g.fillRect(x, y, 3, 32); }, 2.4],
+    locker: [(g, s) => { g.fillStyle = '#fff'; g.fillRect(0, 0, s, s); const cols = 6, rows = 5, cw = s / cols, rh = s / rows; g.strokeStyle = 'rgba(0,0,0,.4)'; g.lineWidth = 2; for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++) { if (c === 2 && (r === 1 || r === 2)) continue; g.strokeRect(c * cw + 3, r * rh + 3, cw - 6, rh - 6); g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(c * cw + cw - 12, r * rh + rh / 2 - 6, 4, 12); } g.fillStyle = '#22313a'; g.fillRect(2 * cw + 4, rh + 4, cw - 8, 2 * rh - 8); g.fillStyle = '#9fdcef'; g.fillRect(2 * cw + 10, rh + 12, cw - 20, rh * 0.7); }, 1],
+    window: [(g, s) => { g.fillStyle = '#f4f1ea'; g.fillRect(0, 0, s, s); g.fillStyle = '#4d6573'; g.fillRect(26, 26, s - 52, s - 52); g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(40, 40, 36, s - 90); g.fillStyle = '#f4f1ea'; g.fillRect(s / 2 - 6, 26, 12, s - 52); g.fillRect(26, s / 2 - 6, s - 52, 12); }, 1],
+    grass: [(g, s) => { g.fillStyle = '#fff'; g.fillRect(0, 0, s, s); for (let i = 0; i < 1800; i++) { g.fillStyle = `rgba(30,60,20,${Math.random() * 0.12})`; g.fillRect(Math.random() * s, Math.random() * s, 2, 4); } }, PAT_TILE.grass],
+  };
+  const [fn, tile] = D[kind]; texCache[kind] = canvasTex(fn, tile); return texCache[kind];
+}
+const matCache = new Map();
+function stdMat(color, opt = {}) {
+  const k = color + '|' + Object.entries(opt).map(([a, v]) => a + ':' + (v?.isTexture ? v.uuid : v?.isColor ? v.getHexString() : v)).join(',');
+  if (!matCache.has(k)) matCache.set(k, new THREE.MeshStandardMaterial({ color: new THREE.Color(color), roughness: 0.9, ...opt }));
+  return matCache.get(k);
+}
+function wallMat(color, kind) {
+  return stdMat(color, kind === 'glass' ? { map: getTex('glass'), roughness: 0.25, metalness: 0.15, side: THREE.DoubleSide } : kind && kind !== 'paint' ? { map: getTex(kind), side: THREE.DoubleSide } : { side: THREE.DoubleSide });
+}
+const edgeMat = new THREE.LineBasicMaterial({ color: '#8f887b', transparent: true, opacity: 0.55 });
+const accMat = new THREE.LineBasicMaterial({ color: '#cf4426', depthTest: false, transparent: true });
+const accFill = new THREE.MeshBasicMaterial({ color: '#cf4426', transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
+const handleMat = new THREE.MeshBasicMaterial({ color: '#cf4426', depthTest: false });
+const midMat = new THREE.MeshBasicMaterial({ color: '#ffffff', depthTest: false });
+
+/* ================= 狀態 ================= */
+let P = null, S = null, proj = null;
+let sel = null, selLayer = null, outlineEdit = false;
+let mode = { type: 'select' };
+let showEst = false, peekBase = false, viewMode = '3d';
+let upMode = 'ground', rowSpacing = 8, groupDrag = false;
+let hist = {};
+const cur = () => (peekBase ? baseSc().state : S.state);
+const baseSc = () => P.scenarios.find(s => s.isBase);
+const curB = () => sel?.type === 'building' ? S.state.buildings.find(b => b.id === sel.id) : null;
+const curLayer = () => { const b = curB(); return b && (b.photos || []).find(p => p.id === selLayer); };
+
+/* ================= Three.js 場景 ================= */
+const canvas = $('#c'), stage = $('#stage');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#e6e0d4');
+scene.add(new THREE.HemisphereLight('#ffffff', '#d6ccb8', 1.25));
+const sun = new THREE.DirectionalLight('#fff4e3', 2.1); sun.position.set(-160, 260, 120); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.4; scene.add(sun); scene.add(sun.target);
+const gGround = new THREE.Group(), gRoads = new THREE.Group(), gZones = new THREE.Group(), gBuild = new THREE.Group(), gProps = new THREE.Group(), gInsp = new THREE.Group(), gHelp = new THREE.Group();
+scene.add(gGround, gRoads, gZones, gBuild, gProps, gInsp, gHelp);
+const persp = new THREE.PerspectiveCamera(38, 1, 0.5, 5000);
+const ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 5000);
+let cam = persp, controls = null, orthoHalf = 120;
+
+function makeControls() {
+  const t = controls ? controls.target.clone() : new THREE.Vector3();
+  if (controls) controls.dispose();
+  controls = new OrbitControls(cam, canvas);
+  controls.target.copy(t); controls.enableDamping = true; controls.dampingFactor = 0.14;
+  controls.maxPolarAngle = Math.PI * 0.47; controls.minDistance = 6; controls.maxDistance = 1200;
+  if (cam === ortho) { controls.enableRotate = false; controls.screenSpacePanning = true; controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN }; controls.minZoom = 0.15; controls.maxZoom = 12; }
+  controls.addEventListener('end', saveViewSoon);
+  controls.update();
+}
+function resize() {
+  const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return;
+  renderer.setSize(w, h, false); persp.aspect = w / h; persp.updateProjectionMatrix();
+  const a = w / h; ortho.left = -orthoHalf * a; ortho.right = orthoHalf * a; ortho.top = orthoHalf; ortho.bottom = -orthoHalf; ortho.updateProjectionMatrix();
+}
+const ro = new ResizeObserver(resize); ro.observe(stage);
+
+function setViewMode(m, keep) {
+  const t = controls ? controls.target.clone() : new THREE.Vector3();
+  if (m === 'top') {
+    if (cam === persp) orthoHalf = Math.max(30, persp.position.distanceTo(t) * Math.tan(persp.fov * Math.PI / 360));
+    cam = ortho; ortho.zoom = 1; ortho.position.set(t.x, 800, t.z + 0.01); ortho.up.set(0, 1, 0); ortho.lookAt(t);
+  } else {
+    if (cam === ortho) { const d = orthoHalf / ortho.zoom / Math.tan(persp.fov * Math.PI / 360); persp.position.set(t.x + d * 0.45, t.y + d * 0.62, t.z + d * 0.64); }
+    cam = persp;
+  }
+  viewMode = m; makeControls(); controls.target.copy(t); controls.update(); resize();
+  $$('#viewSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === m));
+  if (!keep) saveViewSoon();
+}
+let viewT = 0;
+function saveViewSoon() { clearTimeout(viewT); viewT = setTimeout(() => { if (!P) return; P.view = { mode: viewMode, target: controls.target.toArray(), pos: cam.position.toArray(), orthoHalf, zoom: cam.zoom }; scheduleSave(); }, 400); }
+function restoreView() {
+  const v = P.view, ext = Math.max(P.extent.hw, P.extent.hh);
+  if (v) {
+    if (v.mode === 'top') { orthoHalf = v.orthoHalf || ext; cam = ortho; ortho.position.fromArray(v.pos); ortho.zoom = v.zoom || 1; ortho.updateProjectionMatrix(); viewMode = 'top'; }
+    else { cam = persp; persp.position.fromArray(v.pos); viewMode = '3d'; }
+    makeControls(); controls.target.fromArray(v.target); controls.update();
+  } else {
+    cam = persp; viewMode = '3d'; persp.position.set(ext * 1.15, ext * 1.55, ext * 1.75); makeControls(); controls.target.set(0, 0, 0); controls.update();
+  }
+  $$('#viewSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === viewMode));
+  resize();
+}
+
+function disposeObj(g) {
+  g.traverse(o => {
+    if (o.geometry && !o.isSprite) o.geometry.dispose();
+    if (o.userData.ownMat) [].concat(o.material).forEach(m => { if (m.userData?.ownTex && m.map) m.map.dispose(); m.dispose(); });
+  });
+}
+function clearGroup(g) { while (g.children.length) { const c = g.children.pop(); disposeObj(c); } }
+
+/* ---------- 地面與道路 ---------- */
+function buildStatic() {
+  clearGroup(gGround);
+  const { hw, hh } = P.extent; const big = Math.max(hw, hh) * 6 + 400;
+  const g0 = new THREE.Mesh(new THREE.PlaneGeometry(big, big), stdMat('#e3dccf')); g0.rotation.x = -Math.PI / 2; g0.position.y = -0.02; g0.receiveShadow = true; gGround.add(g0);
+  const plate = new THREE.Mesh(new THREE.PlaneGeometry(hw * 2 + 30, hh * 2 + 30), stdMat('#f1ede5')); plate.rotation.x = -Math.PI / 2; plate.receiveShadow = true; gGround.add(plate);
+  const bp = [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh], [-hw, -hh]].map(([x, z]) => new THREE.Vector3(x, 0.06, z));
+  const border = new THREE.Line(new THREE.BufferGeometry().setFromPoints(bp), new THREE.LineDashedMaterial({ color: '#b3a994', dashSize: 3, gapSize: 2 })); border.computeLineDistances(); border.raycast = () => {}; gGround.add(border);
+  if (P.kind === 'blank') { const gr = new THREE.GridHelper(Math.max(hw, hh) * 2, Math.round(Math.max(hw, hh) * 2 / 5), '#cdc3b1', '#ddd4c4'); gr.position.y = 0.01; gr.raycast = () => {}; gGround.add(gr); }
+  const s = Math.max(hw, hh) * 1.4 + 40; Object.assign(sun.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: 1, far: 1200 }); sun.shadow.camera.updateProjectionMatrix();
+}
+function roadGeo(r) {
+  const w = r.width / 2, arr = [];
+  for (let i = 0; i < r.pts.length - 1; i++) {
+    const [x1, z1] = r.pts[i], [x2, z2] = r.pts[i + 1]; const dx = x2 - x1, dz = z2 - z1, L = Math.hypot(dx, dz); if (L < 0.01) continue;
+    const nx = -dz / L * w, nz = dx / L * w; const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute([x1 + nx, 0, z1 + nz, x2 + nx, 0, z2 + nz, x2 - nx, 0, z2 - nz, x1 - nx, 0, z1 - nz], 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); geo.setIndex([0, 1, 2, 0, 2, 3]); arr.push(geo);
+  }
+  r.pts.forEach(([x, z]) => { const c = new THREE.CircleGeometry(w, 14); c.rotateX(-Math.PI / 2); c.translate(x, 0, z); arr.push(c); });
+  const flat = arr.map(g => g.toNonIndexed()); const m = mergeGeometries(flat); arr.concat(flat).forEach(g => g.dispose()); return m;
+}
+function rebuildRoads() {
+  clearGroup(gRoads);
+  for (const r of cur().roads || []) {
+    if (r.pts.length < 2) continue;
+    const m = new THREE.Mesh(roadGeo(r), stdMat(r.foot ? '#e6e0d3' : '#d3cdc1', { polygonOffset: true, polygonOffsetFactor: -1 }));
+    m.position.y = r.foot ? 0.03 : 0.02; m.receiveShadow = true; m.userData = { type: 'road', id: r.id }; gRoads.add(m);
+  }
+}
+
+/* ---------- 建物 ---------- */
+const bObjs = new Map();
+function layerRect(p, h) { if (p.mode === 'full') return [0, 1, 0, 1]; if (p.mode === 'ground') return [0, 1, 0, Math.min(1, GROUND_H / h)]; return [p.x0, p.x1, p.y0, p.y1]; }
+function buildBuilding(b) {
+  const g = new THREE.Group(); g.userData = { type: 'building', id: b.id };
+  const h = Math.max(1, b.height), pts = b.footprint, n = pts.length;
+  const estMode = showEst && b.heightEstimated;
+  const col = estMode ? '#efd07a' : (b.color || DEFAULT_WALL);
+  const mat = wallMat(col, estMode ? 'paint' : b.material);
+  const gmat = b.groundColor && !estMode ? wallMat(b.groundColor, b.material) : mat;
+  const gh = Math.min(h, GROUND_H);
+  const ws = wallsOf(b);
+  ws.forEach((w, i) => {
+    const [lx, lz] = w.L, [rx, rz] = w.R;
+    const quad = (y0, y1, m0) => {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute([lx, y0, lz, rx, y0, rz, rx, y1, rz, lx, y1, lz], 3));
+      geo.setAttribute('normal', new THREE.Float32BufferAttribute(Array(4).fill([w.n[0], 0, w.n[1]]).flat(), 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, y0, w.len, y0, w.len, y1, 0, y1], 2)); geo.setIndex([0, 1, 2, 0, 2, 3]);
+      const m = new THREE.Mesh(geo, m0); m.castShadow = m.receiveShadow = true; m.userData = { type: 'building', id: b.id, wall: i }; g.add(m);
+    };
+    if (gmat !== mat && h > gh + 0.2) { quad(0, gh, gmat); quad(gh, h, mat); } else quad(0, h, mat);
+    let k = 0;
+    for (const p of (b.photos || [])) {
+      if (p.wall !== i || p.visible === false) continue;
+      const e = IMG.get(p.imgId);
+      if (!e) { getImgEntry(p.imgId).then(x => x && rebuildBuilding(b.id)); continue; }
+      g.add(photoMesh(b, w, i, h, p, e, k++));
+    }
+  });
+  const shape = new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z)));
+  const rg = new THREE.ShapeGeometry(shape); rg.rotateX(-Math.PI / 2); rg.translate(0, h, 0);
+  const roof = new THREE.Mesh(rg, stdMat(b.roofColor || DEFAULT_ROOF, { side: THREE.DoubleSide })); roof.castShadow = roof.receiveShadow = true; roof.userData = { type: 'building', id: b.id }; g.add(roof);
+  if (b.roof && b.roof.type !== 'flat') g.add(buildPitchedRoof(b, h, col));
+  const ep = []; pts.forEach((a, i) => { const c = pts[(i + 1) % n]; ep.push(a[0], h, a[1], c[0], h, c[1], a[0], 0, a[1], a[0], h, a[1]); });
+  const eg = new THREE.BufferGeometry(); eg.setAttribute('position', new THREE.Float32BufferAttribute(ep, 3));
+  const lines = new THREE.LineSegments(eg, edgeMat); lines.raycast = () => {}; g.add(lines);
+  return g;
+}
+/* ---------- 坡屋頂 ---------- */
+function obb(pts, rot) {
+  let best = 0, ang = 0;
+  for (let i = 0; i < pts.length; i++) { const a = pts[i], c = pts[(i + 1) % pts.length]; const l = Math.hypot(c[0] - a[0], c[1] - a[1]); if (l > best) { best = l; ang = Math.atan2(c[1] - a[1], c[0] - a[0]); } }
+  const ext = an => { const ux = Math.cos(an), uz = Math.sin(an), vx = -uz, vz = ux; let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9; for (const [x, z] of pts) { const u = x * ux + z * uz, v = x * vx + z * vz; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); } return { ux, uz, vx, vz, L: u1 - u0, W: v1 - v0, cu: (u0 + u1) / 2, cv: (v0 + v1) / 2, an }; };
+  let o = ext(ang); if (o.L < o.W - 0.01) o = ext(ang + Math.PI / 2); if (rot) o = ext(o.an + Math.PI / 2);
+  o.cx = o.ux * o.cu + o.vx * o.cv; o.cz = o.uz * o.cu + o.vz * o.cv; return o;
+}
+function roofRise(b) { const r = b.roof; if (!r || r.type === 'flat') return 0; const o = obb(b.footprint, r.rot); return (o.W / 2) * Math.tan(clamp(r.pitch, 5, 70) * Math.PI / 180); }
+function buildPitchedRoof(b, h, wallCol) {
+  const r = b.roof, o = obb(b.footprint, r.rot), g = new THREE.Group();
+  const hw = o.W / 2, hl = o.L / 2, ov = 0.35, t = Math.tan(clamp(r.pitch, 5, 70) * Math.PI / 180), rise = hw * t, top = h + rise, ey = h - ov * t, cs = Math.sqrt(1 + t * t);
+  const P = (u, v, y) => [o.cx + o.ux * u + o.vx * v, y, o.cz + o.uz * u + o.vz * v];
+  const loc = p => { const dx = p[0] - o.cx, dz = p[2] - o.cz; return [dx * o.ux + dz * o.uz, dx * o.vx + dz * o.vz]; };
+  const roofT = [], wallT = [], q = (arr, a, b2, c, d) => arr.push(a, b2, c, a, c, d);
+  const c1 = P(-hl - ov, -hw - ov, ey), c2 = P(hl + ov, -hw - ov, ey), c3 = P(hl + ov, hw + ov, ey), c4 = P(-hl - ov, hw + ov, ey);
+  let r1, r2;
+  if (r.type === 'hip') { const rl = Math.max(0, hl - hw); r1 = P(-rl, 0, top); r2 = P(rl, 0, top); q(roofT, c1, c2, r2, r1); q(roofT, c3, c4, r1, r2); roofT.push(c2, c3, r2, c4, c1, r1); }
+  else { r1 = P(-hl - ov, 0, top); r2 = P(hl + ov, 0, top); q(roofT, c1, c2, r2, r1); q(roofT, c3, c4, r1, r2); wallT.push(P(hl, -hw, h), P(hl, hw, h), P(hl, 0, top), P(-hl, hw, h), P(-hl, -hw, h), P(-hl, 0, top)); }
+  const mk = (tris, m0, uvf) => { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(tris.flat(), 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(tris.flatMap(uvf), 2)); geo.computeVertexNormals(); const m = new THREE.Mesh(geo, m0); m.castShadow = m.receiveShadow = true; m.userData = { type: 'building', id: b.id, part: 'roof' }; g.add(m); };
+  mk(roofT, stdMat(r.color, { map: getTex('rooftile'), side: THREE.DoubleSide, roughness: 0.8 }), p => { const [u, v] = loc(p); return [u, Math.abs(v) * cs]; });
+  if (wallT.length) mk(wallT, wallMat(wallCol, b.material === 'glass' ? 'paint' : b.material), p => { const [, v] = loc(p); return [v, p[1]]; });
+  const el = [c1, c2, c2, c3, c3, c4, c4, c1, r1, r2, c1, r1, c4, r1, c2, r2, c3, r2].flat();
+  const eg = new THREE.BufferGeometry(); eg.setAttribute('position', new THREE.Float32BufferAttribute(el, 3)); const ln = new THREE.LineSegments(eg, edgeMat); ln.raycast = () => {}; g.add(ln);
+  const n0 = r.dormer | 0;
+  if (n0 > 0 && rise > 1.6) {
+    const dw = 1.4, dh = 1.15, n = Math.max(1, Math.min(n0, Math.floor(o.L / (dw + 0.8)))), f = 0.6, ys = h + rise * (1 - f), dd = Math.min(hw * f, (dh + 0.25) / t + 0.25);
+    const wm = wallMat(wallCol, 'paint'), rm = stdMat(r.color, { side: THREE.DoubleSide, roughness: 0.8 }), winM = stdMat('#ffffff', { map: getTex('window') });
+    const sides = r.dside === 'both' ? [-1, 1] : r.dside === 'b' ? [1] : [-1];
+    const x0 = dw / 2 + 0.12, y0 = dh + 0.25, rr = 0.55, z0 = -0.18, z1 = dd;
+    const miniRoof = [[-x0, y0, z0], [0, y0 + rr, z0], [0, y0 + rr, z1], [-x0, y0, z0], [0, y0 + rr, z1], [-x0, y0, z1], [x0, y0, z0], [x0, y0, z1], [0, y0 + rr, z1], [x0, y0, z0], [0, y0 + rr, z1], [0, y0 + rr, z0]];
+    for (const sd of sides) for (let i = 0; i < n; i++) {
+      const d = new THREE.Group(), u = -hl + (i + 0.5) * o.L / n;
+      const body = new THREE.Mesh(new THREE.BoxGeometry(dw, y0, dd), wm); body.position.set(0, y0 / 2, dd / 2); d.add(body);
+      const win = new THREE.Mesh(new THREE.PlaneGeometry(dw * 0.72, dh * 0.78), winM); win.position.set(0, 0.25 + dh * 0.46, -0.02); win.rotation.y = Math.PI; d.add(win);
+      const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.Float32BufferAttribute(miniRoof.flat(), 3)); mg.computeVertexNormals(); d.add(new THREE.Mesh(mg, rm));
+      const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.Float32BufferAttribute([-dw / 2, y0, 0, dw / 2, y0, 0, 0, y0 + rr * 0.86, 0], 3)); tg.computeVertexNormals(); d.add(new THREE.Mesh(tg, stdMat(wallCol, { side: THREE.DoubleSide })));
+      const [px, , pz] = P(u, sd * hw * f, 0); d.position.set(px, ys - 0.25, pz); d.rotation.y = Math.atan2(-sd * o.vx, -sd * o.vz);
+      d.traverse(m => { if (m.isMesh) { m.castShadow = m.receiveShadow = true; m.userData = { type: 'building', id: b.id, part: 'roof' }; } });
+      g.add(d);
+    }
+  }
+  return g;
+}
+function photoMesh(b, w, i, h, p, e, k) {
+  const [x0, x1, y0, y1] = layerRect(p, h); const off = 0.035 + k * 0.012; const c = p.crop || { l: 0, r: 0, t: 0, b: 0 };
+  const Pt = (u, v) => [w.L[0] + (w.R[0] - w.L[0]) * u + w.n[0] * off, v * h, w.L[1] + (w.R[1] - w.L[1]) * u + w.n[1] * off];
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute([...Pt(x0, y0), ...Pt(x1, y0), ...Pt(x1, y1), ...Pt(x0, y1)], 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(Array(4).fill([w.n[0], 0, w.n[1]]).flat(), 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute([c.l, c.b, 1 - c.r, c.b, 1 - c.r, 1 - c.t, c.l, 1 - c.t], 2)); geo.setIndex([0, 1, 2, 0, 2, 3]);
+  const op = p.opacity ?? 1;
+  const mat = new THREE.MeshStandardMaterial({ map: e.tex, transparent: op < 1, opacity: op, roughness: 0.85, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 - k, polygonOffsetUnits: -4 });
+  const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; m.userData = { type: 'building', id: b.id, wall: i, photo: p.id, ownMat: true }; return m;
+}
+function rebuildBuildings() { for (const g of bObjs.values()) { gBuild.remove(g); disposeObj(g); } bObjs.clear(); for (const b of cur().buildings) { const g = buildBuilding(b); bObjs.set(b.id, g); gBuild.add(g); } }
+function rebuildBuilding(id) {
+  const old = bObjs.get(id); if (old) { gBuild.remove(old); disposeObj(old); bObjs.delete(id); }
+  const b = cur().buildings.find(x => x.id === id); if (!b) return;
+  const g = buildBuilding(b); bObjs.set(id, g); gBuild.add(g);
+}
+let rbSet = new Set(), rbRaf = 0;
+function rebuildSoon(id) { rbSet.add(id); if (!rbRaf) rbRaf = requestAnimationFrame(() => { rbRaf = 0; rbSet.forEach(rebuildBuilding); rbSet.clear(); updateHelpers(); }); }
+
+/* ---------- 物件 ---------- */
+function signTex(text, color) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 288; const g = c.getContext('2d');
+  g.fillStyle = color; g.fillRect(0, 0, 512, 288); g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 10; g.strokeRect(14, 14, 484, 260);
+  g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; let fs = 120; g.font = `700 ${fs}px "Noto Sans TC",sans-serif`;
+  while (g.measureText(text).width > 450 && fs > 30) { fs -= 6; g.font = `700 ${fs}px "Noto Sans TC",sans-serif`; }
+  g.fillText(text, 256, 150);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function makeProp(p) {
+  const g = new THREE.Group(); const def = PROPS[p.type]; const col = p.color || def?.color || '#999999';
+  const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; g.add(m); return m; };
+  if (p.type === 'tree') {
+    const H = p.h ?? 7, Cw = p.crown ?? 4.5, tH = clamp(H * 0.36, 1.2, 5), cH = Math.max(1, H - tH);
+    add(new THREE.CylinderGeometry(0.08 + Cw * 0.02, 0.12 + Cw * 0.028, tH + cH * 0.3, 8), stdMat('#7a5a40'), 0, (tH + cH * 0.3) / 2, 0);
+    add(new THREE.IcosahedronGeometry(1, 1), stdMat(col, { flatShading: true }), 0, tH + cH / 2, 0).scale.set(Cw / 2, cH / 2, Cw / 2);
+    add(new THREE.IcosahedronGeometry(1, 1), stdMat(col, { flatShading: true }), Cw * 0.2, tH + cH * 0.72, Cw * 0.1).scale.set(Cw * 0.28, cH * 0.28, Cw * 0.28);
+  } else if (p.type === 'planter') {
+    add(new THREE.BoxGeometry(2.4, 0.55, 1), stdMat('#cfc8bb'), 0, 0.28, 0);
+    [-0.7, 0, 0.7].forEach((x, i) => add(new THREE.IcosahedronGeometry(i === 1 ? 0.55 : 0.45, 0), stdMat(col, { flatShading: true }), x, 0.85, 0));
+  } else if (p.type === 'bench') {
+    add(new THREE.BoxGeometry(1.8, 0.08, 0.48), stdMat(col), 0, 0.45, 0);
+    add(new THREE.BoxGeometry(1.8, 0.38, 0.06), stdMat(col), 0, 0.75, -0.22);
+    [-0.75, 0.75].forEach(x => add(new THREE.BoxGeometry(0.07, 0.45, 0.45), stdMat('#3d4246'), x, 0.22, 0));
+  } else if (p.type === 'lamp') {
+    add(new THREE.CylinderGeometry(0.07, 0.09, 5.4, 8), stdMat(col), 0, 2.7, 0);
+    add(new THREE.BoxGeometry(1.3, 0.08, 0.08), stdMat(col), 0.6, 5.3, 0);
+    add(new THREE.BoxGeometry(0.55, 0.14, 0.28), stdMat('#fff3c4', { emissive: new THREE.Color('#ffe7a0'), emissiveIntensity: 0.6 }), 1.15, 5.2, 0);
+  } else if (p.type === 'sign') {
+    [-0.65, 0.65].forEach(x => add(new THREE.CylinderGeometry(0.05, 0.05, 2.4, 6), stdMat('#3d4246'), x, 1.2, 0));
+    const side = stdMat(col); const front = new THREE.MeshStandardMaterial({ map: signTex(p.text || '招牌', col), roughness: 0.7 });
+    const board = add(new THREE.BoxGeometry(1.7, 0.95, 0.1), [side, side, side, side, front, front], 0, 2.3, 0); board.userData.signFront = front;
+  } else if (p.type === 'locker') {
+    add(new THREE.BoxGeometry(3.0, 0.14, 0.8), stdMat('#5c6166'), 0, 0.07, 0);
+    const side = stdMat(col), front = stdMat(col, { map: getTex('locker') });
+    add(new THREE.BoxGeometry(3.0, 1.95, 0.72), [side, side, side, side, front, side], 0, 1.11, 0);
+    add(new THREE.BoxGeometry(3.12, 0.08, 0.82), stdMat('#5c6166'), 0, 2.12, 0);
+  } else if (p.type === 'canopy') {
+    [[-1.9, -1.1], [1.9, -1.1], [-1.9, 1.1], [1.9, 1.1]].forEach(([x, z]) => add(new THREE.CylinderGeometry(0.05, 0.05, 2.8, 8), stdMat('#3d4246'), x, 1.4, z));
+    add(new THREE.BoxGeometry(4.3, 0.07, 2.7), stdMat(col, { roughness: 0.6 }), 0, 2.86, 0).rotation.x = -0.07;
+    add(new THREE.BoxGeometry(4.3, 0.12, 0.06), stdMat('#3d4246'), 0, 2.8, 1.36);
+  } else if (p.type === 'glow') {
+    add(new THREE.CylinderGeometry(0.08, 0.1, 1.0, 10), stdMat(col), 0, 0.5, 0);
+    add(new THREE.CylinderGeometry(0.15, 0.15, 0.18, 12), stdMat('#fff3c4', { emissive: new THREE.Color('#ffe7a0'), emissiveIntensity: 0.8 }), 0, 1.08, 0);
+  } else add(new THREE.BoxGeometry(1, 1, 1), stdMat('#bbbbbb'), 0, 0.5, 0);
+  g.position.set(p.x, 0, p.z); g.rotation.y = (p.rot || 0) * Math.PI / 180; g.scale.setScalar(p.scale || 1);
+  g.userData = { type: 'prop', id: p.id };
+  return g;
+}
+const pObjs = new Map();
+function rebuildProps() {
+  gProps.traverse(o => { if (o.userData.signFront) { o.userData.signFront.map.dispose(); o.userData.signFront.dispose(); } });
+  clearGroup(gProps); pObjs.clear();
+  for (const p of cur().props) { const g = makeProp(p); pObjs.set(p.id, g); gProps.add(g); }
+}
+function rebuildProp(id) {
+  const old = pObjs.get(id); if (old) { old.traverse(o => { if (o.userData.signFront) { o.userData.signFront.map.dispose(); o.userData.signFront.dispose(); } }); gProps.remove(old); disposeObj(old); pObjs.delete(id); }
+  const p = cur().props.find(q => q.id === id); if (!p) return; const g = makeProp(p); pObjs.set(id, g); gProps.add(g);
+}
+/* ---------- 旅行靈感圖釘 ---------- */
+let inspTex0 = null;
+function inspDefaultTex() { if (inspTex0) return inspTex0; const c = document.createElement('canvas'); c.width = 256; c.height = 192; const g = c.getContext('2d'); g.fillStyle = '#fffdf7'; g.fillRect(0, 0, 256, 192); g.strokeStyle = '#cf4426'; g.lineWidth = 8; g.strokeRect(4, 4, 248, 184); g.fillStyle = '#cf4426'; g.font = '700 54px "Noto Sans TC",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('靈感', 128, 98); inspTex0 = new THREE.CanvasTexture(c); inspTex0.colorSpace = THREE.SRGBColorSpace; return inspTex0; }
+function rebuildInsp() {
+  clearGroup(gInsp); if (!P) return;
+  for (const it of P.inspirations || []) {
+    if (!it.pin) continue; const [x, z] = it.pin;
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 5.2, 6), stdMat('#cf4426')); post.position.set(x, 2.6, z); post.userData = { type: 'insp', id: it.id }; gInsp.add(post);
+    const base = new THREE.Mesh(new THREE.CircleGeometry(0.9, 20), stdMat('#cf4426', { transparent: true, opacity: 0.5 })); base.rotation.x = -Math.PI / 2; base.position.set(x, 0.12, z); base.userData = { type: 'insp', id: it.id }; gInsp.add(base);
+    const e = IMG.get(it.imgId); const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: e ? e.tex : inspDefaultTex() }));
+    const asp = e ? clamp(e.img.naturalWidth / e.img.naturalHeight, 0.6, 2) : 1.33; sp.scale.set(3.8 * asp, 3.8, 1); sp.position.set(x, 7.2, z);
+    sp.userData = { type: 'insp', id: it.id, ownMat: true }; gInsp.add(sp);
+  }
+}
+
+/* ---------- 地面區域 ---------- */
+function rebuildZones() {
+  clearGroup(gZones);
+  cur().zones.forEach((z, i) => {
+    if (z.pts.length < 3) return;
+    const shape = new THREE.Shape(z.pts.map(([x, y]) => new THREE.Vector2(x, -y)));
+    const geo = new THREE.ShapeGeometry(shape); geo.rotateX(-Math.PI / 2);
+    const pat = ZONES[z.kind]?.pat;
+    const m = new THREE.Mesh(geo, stdMat(z.color, { map: pat ? getTex(pat) : null, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2 - i }));
+    m.position.y = 0.05 + i * 0.006; m.receiveShadow = true; m.userData = { type: 'zone', id: z.id }; gZones.add(m);
+    const lp = [...z.pts, z.pts[0]].map(([x, y]) => new THREE.Vector3(x, 0.08 + i * 0.006, y));
+    const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(lp), stdLine(z.color)); l.raycast = () => {}; gZones.add(l);
+  });
+}
+const lineCache = new Map();
+function stdLine(color) { if (!lineCache.has(color)) { const c = new THREE.Color(color).multiplyScalar(0.7); lineCache.set(color, new THREE.LineBasicMaterial({ color: c })); } return lineCache.get(color); }
+
+/* ---------- 選取提示、端點把手、繪製預覽 ---------- */
+function helperLine(pts, closed, mat = accMat) { const a = pts.map(p => new THREE.Vector3(...p)); if (closed) a.push(a[0].clone()); const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(a), mat); l.renderOrder = 10; l.raycast = () => {}; gHelp.add(l); return l; }
+const handleGeo = new THREE.SphereGeometry(0.6, 12, 8), heightGeo = new THREE.OctahedronGeometry(0.8, 0), heightMat = new THREE.MeshBasicMaterial({ color: '#1f1d1a', depthTest: false });
+function addHandle(x, y, z, data, mid, tall) { const m = new THREE.Mesh(tall ? heightGeo : handleGeo, tall ? heightMat : mid ? midMat : handleMat); m.position.set(x, y, z); m.renderOrder = 11; m.userData = { type: 'handle', ...data, mid: !!mid, scaleMe: mid ? 0.7 : 1 }; if (tall) m.userData.scaleMe = 1.3; gHelp.add(m); return m; }
+function ring(x, z, r, mat) { const a = []; for (let i = 0; i <= 40; i++) { const t = i / 40 * Math.PI * 2; a.push([x + Math.cos(t) * r, 0.12, z + Math.sin(t) * r]); } helperLine(a, false, mat); }
+const ghostMat = new THREE.LineBasicMaterial({ color: '#cf4426', transparent: true, opacity: 0.55, depthTest: false });
+function rowPositions(src, end, sp) { const dx = end[0] - src.x, dz = end[1] - src.z, d = Math.hypot(dx, dz), n = Math.floor(d / sp), out = []; for (let i = 1; i <= n && i <= 60; i++) out.push([+(src.x + dx / d * sp * i).toFixed(2), +(src.z + dz / d * sp * i).toFixed(2)]); return out; }
+function updateHelpers() {
+  clearGroup(gHelp);
+  if (!P || peekBase) return;
+  const st = S.state;
+  if (sel?.type === 'building') {
+    const b = curB(); if (b) {
+      const h = b.height, f = b.footprint;
+      helperLine(f.map(([x, z]) => [x, h + 0.05, z]), true); helperLine(f.map(([x, z]) => [x, 0.1, z]), true);
+      if (sel.wall != null) {
+        const w = wallsOf(b)[sel.wall];
+        if (w) {
+          const o = 0.06, P4 = [[w.L, 0], [w.R, 0], [w.R, h], [w.L, h]].map(([q, y]) => [q[0] + w.n[0] * o, y, q[1] + w.n[1] * o]);
+          const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P4.flat(), 3)); geo.setIndex([0, 1, 2, 0, 2, 3]);
+          const m = new THREE.Mesh(geo, accFill); m.raycast = () => {}; gHelp.add(m); helperLine(P4, true);
+        }
+      }
+      if (outlineEdit) f.forEach((q, i) => { addHandle(q[0], 0.4, q[1], { owner: 'building', id: b.id, idx: i }); const c = f[(i + 1) % f.length]; addHandle((q[0] + c[0]) / 2, 0.4, (q[1] + c[1]) / 2, { owner: 'building', id: b.id, idx: i }, true); });
+      if (viewMode === '3d') { const [cx, cz] = centroid(f); addHandle(cx, h + roofRise(b) + 1.4, cz, { owner: 'height', id: b.id }, false, true); }
+    }
+  } else if (sel?.type === 'zone') {
+    const z = st.zones.find(q => q.id === sel.id);
+    if (z) { helperLine(z.pts.map(([x, y]) => [x, 0.3, y]), true); z.pts.forEach((q, i) => { addHandle(q[0], 0.4, q[1], { owner: 'zone', id: z.id, idx: i }); const c = z.pts[(i + 1) % z.pts.length]; addHandle((q[0] + c[0]) / 2, 0.4, (q[1] + c[1]) / 2, { owner: 'zone', id: z.id, idx: i }, true); }); }
+  } else if (sel?.type === 'road') {
+    const r = (st.roads || []).find(q => q.id === sel.id);
+    if (r) { helperLine(r.pts.map(([x, z]) => [x, 0.25, z]), false); r.pts.forEach((q, i) => { addHandle(q[0], 0.4, q[1], { owner: 'road', id: r.id, idx: i }); if (i < r.pts.length - 1) { const c = r.pts[i + 1]; addHandle((q[0] + c[0]) / 2, 0.4, (q[1] + c[1]) / 2, { owner: 'road', id: r.id, idx: i }, true); } }); }
+  } else if (sel?.type === 'prop') {
+    const p = st.props.find(q => q.id === sel.id);
+    if (p) { ring(p.x, p.z, (p.type === 'tree' ? (p.crown ?? 4.5) / 2 + 0.3 : p.type === 'canopy' || p.type === 'locker' ? 2.6 : 1.3) * (p.scale || 1)); if (p.group && groupDrag) st.props.filter(q => q.group === p.group && q.id !== p.id).forEach(q => ring(q.x, q.z, 1.2, ghostMat)); }
+  } else if (sel?.type === 'insp') {
+    const it = P.inspirations.find(q => q.id === sel.id); if (it?.pin) ring(it.pin[0], it.pin[1], 1.4);
+  }
+  if (mode.type === 'draw') {
+    const pts = mode.pts.map(([x, z]) => [x, 0.3, z]); if (mode.cursor) pts.push([mode.cursor[0], 0.3, mode.cursor[1]]);
+    if (pts.length > 1) helperLine(pts, false);
+    mode.pts.forEach((q, i) => addHandle(q[0], 0.3, q[1], { owner: 'draw', idx: i }, i > 0));
+  }
+  if ((mode.type === 'place' || mode.type === 'pin') && mode.cursor) ring(mode.cursor[0], mode.cursor[1], 1.2);
+  if (mode.type === 'row' && mode.cursor) { const src = st.props.find(q => q.id === mode.src); if (src) { helperLine([[src.x, 0.2, src.z], [mode.cursor[0], 0.2, mode.cursor[1]]], false, ghostMat); rowPositions(src, mode.cursor, rowSpacing).forEach(([x, z]) => ring(x, z, (src.crown ?? 4.5) / 2, ghostMat)); } }
+  if (mode.type === 'box' && mode.a && mode.b) { const [a, b] = [mode.a, mode.b]; helperLine([[a[0], 0.3, a[1]], [b[0], 0.3, a[1]], [b[0], 0.3, b[1]], [a[0], 0.3, b[1]]], true); }
+  if (mode.type === 'road' && mode.a && mode.b) { const [a, b] = [mode.a, mode.b], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, w = (mode.width || 8) / 2, nx = -(b[1] - a[1]) / d * w, nz = (b[0] - a[0]) / d * w; helperLine([[a[0] + nx, 0.3, a[1] + nz], [b[0] + nx, 0.3, b[1] + nz], [b[0] - nx, 0.3, b[1] - nz], [a[0] - nx, 0.3, a[1] - nz]], true); }
+}
+function rebuildAll() { rebuildRoads(); rebuildBuildings(); rebuildZones(); rebuildProps(); rebuildInsp(); updateHelpers(); }
+
+/* ================= 渲染迴圈 ================= */
+const tmpV = new THREE.Vector3();
+function loop() {
+  requestAnimationFrame(loop);
+  if (!P || !controls) return;
+  controls.update();
+  const s = cam === ortho ? (orthoHalf / cam.zoom) / 90 : cam.position.distanceTo(controls.target) / 110;
+  gHelp.children.forEach(o => { if (o.userData.scaleMe) o.scale.setScalar(clamp(s, 0.35, 4) * o.userData.scaleMe); });
+  const az = cam === ortho ? 0 : controls.getAzimuthalAngle();
+  $('#compassSvg').style.transform = `rotate(${az * 180 / Math.PI}deg)`;
+  renderer.render(scene, cam);
+}
+requestAnimationFrame(loop);
+
+/* ================= 存檔與歷史 ================= */
+let saveT = 0, saving = null;
+function scheduleSave() { if (!P) return; $('#saveState').textContent = '儲存中…'; clearTimeout(saveT); saveT = setTimeout(flushSave, 450); }
+async function flushSave() {
+  clearTimeout(saveT); if (!P) return;
+  P.updatedAt = Date.now();
+  try { saving = DB.putProject(P); await saving; $('#saveState').textContent = DB.ok ? '已存在這台電腦' : '未儲存（瀏覽器不允許本機儲存）'; }
+  catch (e) { console.error(e); $('#saveState').textContent = '儲存失敗'; toast('儲存失敗：' + (e.message || e)); }
+}
+addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSave(); });
+addEventListener('beforeunload', () => { flushSave(); });
+function H() { return hist[S.id] ||= { u: [], r: [] }; }
+function commit() { const h = H(); h.u.push(JSON.stringify(S.state)); if (h.u.length > 80) h.u.shift(); h.r.length = 0; updUndo(); }
+function undo() { if (peekBase) return; const h = H(); if (!h.u.length) return; h.r.push(JSON.stringify(S.state)); S.state = JSON.parse(h.u.pop()); afterStateSwap(); }
+function redo() { if (peekBase) return; const h = H(); if (!h.r.length) return; h.u.push(JSON.stringify(S.state)); S.state = JSON.parse(h.r.pop()); afterStateSwap(); }
+function afterStateSwap() { validateSel(); rebuildAll(); renderAll(); scheduleSave(); }
+function updUndo() { if (!S) return; const h = H(); $('#undoBtn').disabled = !h.u.length; $('#redoBtn').disabled = !h.r.length; }
+function validateSel() {
+  if (!sel) return;
+  const st = S.state;
+  if (sel.type === 'building') { const b = st.buildings.find(x => x.id === sel.id); if (!b) sel = null; else if (sel.wall != null && sel.wall >= b.footprint.length) sel.wall = null; if (b && selLayer && !(b.photos || []).some(p => p.id === selLayer)) selLayer = null; }
+  else if (sel.type === 'prop' && !st.props.some(x => x.id === sel.id)) sel = null;
+  else if (sel.type === 'zone' && !st.zones.some(x => x.id === sel.id)) sel = null;
+  else if (sel.type === 'road' && !(st.roads || []).some(x => x.id === sel.id)) sel = null;
+  else if (sel.type === 'insp' && !P.inspirations.some(x => x.id === sel.id && x.pin)) sel = null;
+  if (!sel) outlineEdit = false;
+}
+function changed({ right = false, left = true } = {}) { updateHelpers(); if (left) renderLeft(); if (right) renderRight(); scheduleSave(); updUndo(); }
+
+function markSync(bId, kind) {
+  if (!S.isBase) return;
+  const targets = P.scenarios.filter(s => !s.isBase).map(s => s.id); if (!targets.length) return;
+  P.pendingSync ||= [];
+  const e = P.pendingSync.find(x => x.bId === bId && x.kind === kind);
+  if (e) e.targets = [...new Set([...(e.targets || []), ...targets])]; else P.pendingSync.push({ bId, kind, targets });
+}
+function cleanPending() {
+  const ids = new Set(P.scenarios.filter(s => !s.isBase).map(s => s.id));
+  P.pendingSync = (P.pendingSync || []).map(x => ({ ...x, targets: (x.targets || [...ids]).filter(i => ids.has(i)) })).filter(x => x.targets.length);
+}
+
+/* ================= 選取與模式 ================= */
+function select(s) {
+  sel = s; if (!s || s.type !== 'building') outlineEdit = false;
+  if (s?.type === 'building') { const b = curB(); const onWall = (b?.photos || []).filter(p => p.wall === s.wall); if (!onWall.some(p => p.id === selLayer)) selLayer = onWall.length ? onWall[onWall.length - 1].id : null; }
+  updateHelpers(); renderRight(); renderHint();
+  if (innerWidth <= 900 && s) $('#right').classList.add('open');
+}
+function palKey(m) { return m.type === 'place' ? 'p:' + m.prop : m.type === 'draw' ? (m.kind === 'zone' ? 'z:' + m.preset : 'b:poly') : m.type === 'box' ? 'b:box' : m.type === 'road' ? 'r:road' : m.type === 'roofbrush' && m.fromPal ? 'b:roof' : '-'; }
+function setMode(m) {
+  mode = m; const k = palKey(m);
+  $$('.pal').forEach(b => b.classList.toggle('on', b.dataset.key === k));
+  canvas.style.cursor = m.type === 'select' ? '' : 'crosshair';
+  updateHelpers(); renderHint(); renderModeBar();
+  if (innerWidth <= 900 && m.type !== 'select') $('#left').classList.remove('open');
+}
+function modeTitle() {
+  const m = mode;
+  return { place: () => `放置：${m.prop === 'kit' ? '整組取件區' : PROPS[m.prop].name}`, draw: () => m.kind === 'building' ? '畫不規則建物' : `畫地面：${ZONES[m.preset].label}`, box: () => '拉一棟房子', road: () => '畫道路', row: () => '排成一排行道樹', pin: () => '把靈感釘到街區', roofbrush: () => `套用坡屋頂（已套用 ${m.count || 0} 棟）` }[m.type]?.() || '';
+}
+function renderModeBar() {
+  const el = $('#modeBar'); if (mode.type === 'select' || peekBase) { el.classList.add('hidden'); return; }
+  el.classList.remove('hidden'); $('#modeTxt').textContent = modeTitle();
+  $('#modeDone').textContent = (mode.type === 'roofbrush' && mode.count) || mode.type === 'road' ? '完成' : '取消';
+}
+$('#modeDone').onclick = () => { if (mode.type === 'draw' && mode.pts.length >= 3) finishDraw(); else setMode({ type: 'select' }); };
+function renderHint() {
+  const el = $('#hint'); let t;
+  if (peekBase) t = '正在看現況，放開按鈕回到方案';
+  else if (mode.type === 'place') t = mode.prop === 'kit' ? '點一下轉角空地，放下包裹櫃、雨棚和兩盞矮燈（之後可各自調整）' : `點一下地面放置「${PROPS[mode.prop].name}」　按住 Shift 可連續放`;
+  else if (mode.type === 'draw') t = `${mode.kind === 'building' ? '畫出新建物的外框' : '畫出「' + ZONES[mode.preset].label + '」'}：在地面依序點出轉角，點回第一點或按 Enter／雙擊完成　Backspace 退一步${viewMode === '3d' ? '（切到俯視會更好畫）' : ''}`;
+  else if (mode.type === 'box') t = mode.a && mode.b ? `寬 ${fmt(Math.abs(mode.b[0] - mode.a[0]))} m × 深 ${fmt(Math.abs(mode.b[1] - mode.a[1]))} m` : '在地面按住滑鼠拖曳，拉出房子的大小';
+  else if (mode.type === 'road') t = mode.a && mode.b ? `長 ${fmt(Math.hypot(mode.b[0] - mode.a[0], mode.b[1] - mode.a[1]))} m` : '在地面按住，從起點拖到終點畫一段路；起點靠近既有道路會自動接上，可以連續畫';
+  else if (mode.type === 'row') t = `點一下這排行道樹的終點（每 ${rowSpacing} 公尺一棵）　Esc 取消`;
+  else if (mode.type === 'pin') t = '點一下要釘這則靈感的位置';
+  else if (mode.type === 'roofbrush') t = '點每一棟要加上這種屋頂的樓，全部點完按上方「完成」';
+  else if (sel?.type === 'building' && sel.wall == null) t = '點這棟樓的某一面牆來貼照片；拖曳屋頂上方的黑色菱形可以加減樓層';
+  else if (sel?.type === 'building') t = '右側上傳照片到這面牆；拖曳屋頂上方的黑色菱形可以加減樓層';
+  else if (sel?.type === 'prop') t = '拖曳物件移動；R 鍵旋轉；Delete 刪除；Ctrl+D 複製';
+  else if (sel?.type === 'zone') t = '拖曳區域移動；拖曳紅點改形狀，拖曳白點新增轉角，雙擊紅點刪除';
+  else if (sel?.type === 'road') t = '拖曳道路移動；拖曳紅點改路線，拖曳白點加轉折，雙擊紅點刪除';
+  else if (sel?.type === 'insp') t = '拖曳圖釘可以換位置';
+  else t = viewMode === '3d' ? '點畫面上的東西就能修改　左鍵拖曳旋轉・右鍵拖曳平移・滾輪縮放' : '點畫面上的東西就能修改　拖曳平移・滾輪縮放';
+  el.textContent = t;
+}
+/* ================= 滑鼠／觸控互動 ================= */
+const ray = new THREE.Raycaster(); const ndc = new THREE.Vector2(); const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+function setRay(e) { const r = canvas.getBoundingClientRect(); ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(ndc, cam); }
+function groundPoint(e) { setRay(e); const p = new THREE.Vector3(); return ray.ray.intersectPlane(groundPlane, p) ? p : null; }
+function pick(e) {
+  setRay(e);
+  const hs = ray.intersectObjects(gHelp.children.filter(o => o.userData.type === 'handle' && o.userData.owner !== 'draw'), false);
+  if (hs.length) return hs[0].object.userData;
+  for (const h of ray.intersectObjects([gProps, gInsp, gBuild, gZones, gRoads], true)) { let o = h.object; while (o && !o.userData.type) o = o.parent; if (o) return { ...o.userData, point: h.point }; }
+  return null;
+}
+function screenOf(x, z) { tmpV.set(x, 0, z).project(cam); const r = canvas.getBoundingClientRect(); return [(tmpV.x + 1) / 2 * r.width + r.left, (1 - tmpV.y) / 2 * r.height + r.top]; }
+let down = null, drag = null;
+stage.addEventListener('pointerdown', e => {
+  if (e.target !== canvas || !P) return;
+  down = { x: e.clientX, y: e.clientY, btn: e.button, moved: false }; drag = null;
+  if (e.button !== 0 || peekBase) return;
+  if (mode.type === 'box' || mode.type === 'road') { const gp = groundPoint(e); if (gp) { mode.a = snapPt([gp.x, gp.z], mode.type); mode.b = mode.a; drag = { kind: 'mk' }; controls.enabled = false; } return; }
+  if (mode.type !== 'select') return;
+  const h = pick(e);
+  if (h?.type === 'handle') startDrag({ kind: 'handle', h: { ...h } }, e);
+  else if (h?.type === 'prop') { if (sel?.id !== h.id) select({ type: 'prop', id: h.id }); startDrag({ kind: 'prop', id: h.id }, e); }
+  else if (h?.type === 'insp') { if (sel?.id !== h.id) select({ type: 'insp', id: h.id }); startDrag({ kind: 'insp', id: h.id }, e); }
+  else if ((h?.type === 'zone' || h?.type === 'road') && sel?.type === h.type && sel.id === h.id) startDrag({ kind: h.type, id: h.id }, e);
+  else if (h?.type === 'building' && outlineEdit && sel?.type === 'building' && sel.id === h.id) startDrag({ kind: 'building', id: h.id }, e);
+}, { capture: true });
+function snapPt([x, z], kind) {
+  if (kind === 'road') { let best = null, bd = 3; for (const r of S.state.roads) for (const q of r.pts) { const d = Math.hypot(q[0] - x, q[1] - z); if (d < bd) { bd = d; best = q; } } if (best) return [best[0], best[1]]; }
+  return [Math.round(x * 2) / 2, Math.round(z * 2) / 2];
+}
+function startDrag(d, e) {
+  const gp = groundPoint(e); if (!gp) return;
+  if (d.kind === 'handle' && d.h.owner === 'height') {
+    const b = S.state.buildings.find(q => q.id === d.h.id); const [cx, cz] = centroid(b.footprint);
+    const nrm = new THREE.Vector3(cam.position.x - cx, 0, cam.position.z - cz).normalize();
+    d.plane = new THREE.Plane().setFromNormalAndCoplanarPoint(nrm, new THREE.Vector3(cx, 0, cz)); d.off = roofRise(b) + 1.4;
+  }
+  d.last = gp; d.committed = false; drag = d; controls.enabled = false;
+}
+addEventListener('pointermove', e => {
+  if (!P) return;
+  if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4) down.moved = true;
+  if (drag?.kind === 'mk') { const gp = groundPoint(e); if (gp) { mode.b = snapPt([gp.x, gp.z], mode.type === 'road' ? 'road' : 'box'); updateHelpers(); renderHint(); } return; }
+  if (drag && down?.moved) {
+    let gp;
+    if (drag.plane) { setRay(e); gp = new THREE.Vector3(); if (!ray.ray.intersectPlane(drag.plane, gp)) return; } else { gp = groundPoint(e); if (!gp) return; }
+    if (!drag.committed) {
+      if (drag.kind !== 'insp') commit(); drag.committed = true;
+      if (drag.kind === 'handle' && drag.h.mid) { insertVertex(drag.h.owner, drag.h.id, drag.h.idx, [gp.x, gp.z]); drag.h.idx += 1; drag.h.mid = false; }
+    }
+    const dx = gp.x - drag.last.x, dz = gp.z - drag.last.z; drag.last = gp; applyDrag(drag, dx, dz, gp);
+  } else if (['draw', 'place', 'row', 'pin'].includes(mode.type) && e.target === canvas) {
+    const gp = groundPoint(e); if (gp) { mode.cursor = [gp.x, gp.z]; updateHelpers(); }
+  }
+});
+function applyDrag(d, dx, dz, gp) {
+  const st = S.state;
+  if (d.kind === 'prop') {
+    const p = st.props.find(q => q.id === d.id); if (!p) return;
+    const list = groupDrag && p.group ? st.props.filter(q => q.group === p.group) : [p];
+    list.forEach(q => { q.x = +(q.x + dx).toFixed(2); q.z = +(q.z + dz).toFixed(2); const o = pObjs.get(q.id); if (o) o.position.set(q.x, 0, q.z); });
+    updateHelpers();
+  }
+  else if (d.kind === 'insp') { const it = P.inspirations.find(q => q.id === d.id); it.pin = [it.pin[0] + dx, it.pin[1] + dz]; rebuildInsp(); updateHelpers(); }
+  else if (d.kind === 'zone') { const z = st.zones.find(q => q.id === d.id); z.pts = z.pts.map(([x, y]) => [x + dx, y + dz]); rebuildZones(); updateHelpers(); }
+  else if (d.kind === 'road') { const r = st.roads.find(q => q.id === d.id); r.pts = r.pts.map(([x, y]) => [+(x + dx).toFixed(2), +(y + dz).toFixed(2)]); rebuildRoads(); updateHelpers(); }
+  else if (d.kind === 'building') { const b = st.buildings.find(q => q.id === d.id); b.footprint = b.footprint.map(([x, z]) => [+(x + dx).toFixed(2), +(z + dz).toFixed(2)]); rebuildSoon(b.id); }
+  else if (d.kind === 'handle') {
+    const { owner, id, idx } = d.h;
+    if (owner === 'height') {
+      const b = st.buildings.find(q => q.id === id); const lv = clamp(Math.round((gp.y - d.off - 0.5) / FLOOR), 1, 120);
+      if (lv !== b.levels || b.heightEstimated) { b.levels = lv; b.height = +(lv * FLOOR + 0.5).toFixed(1); b.heightEstimated = false; b.heightSrc = 'user'; rebuildSoon(id); }
+      $('#hint').textContent = `${lv} 樓・約 ${fmt(b.height)} 公尺`;
+    }
+    else if (owner === 'building') { const b = st.buildings.find(q => q.id === id); b.footprint[idx] = [+gp.x.toFixed(2), +gp.z.toFixed(2)]; rebuildSoon(id); }
+    else if (owner === 'road') { const r = st.roads.find(q => q.id === id); r.pts[idx] = [+gp.x.toFixed(2), +gp.z.toFixed(2)]; rebuildRoads(); updateHelpers(); }
+    else { const z = st.zones.find(q => q.id === id); z.pts[idx] = [gp.x, gp.z]; rebuildZones(); updateHelpers(); }
+  }
+}
+function insertVertex(owner, id, idx, pt) {
+  if (owner === 'building') { const b = S.state.buildings.find(q => q.id === id); b.footprint.splice(idx + 1, 0, pt); (b.photos || []).forEach(p => { if (p.wall > idx) p.wall++; }); if (sel?.wall > idx) sel.wall++; }
+  else if (owner === 'road') { const r = S.state.roads.find(q => q.id === id); r.pts.splice(idx + 1, 0, pt); }
+  else { const z = S.state.zones.find(q => q.id === id); z.pts.splice(idx + 1, 0, pt); }
+}
+function removeVertex(owner, id, idx) {
+  if (owner === 'building') {
+    const b = S.state.buildings.find(q => q.id === id); if (b.footprint.length <= 3) return toast('建物至少要有三個轉角');
+    commit(); b.footprint.splice(idx, 1); const n = b.footprint.length;
+    (b.photos || []).forEach(p => { if (p.wall === idx) p.wall = (idx - 1 + n) % n; else if (p.wall > idx) p.wall--; });
+    sel.wall = null; rebuildBuilding(id); markSync(id, 'shape');
+  } else if (owner === 'road') { const r = S.state.roads.find(q => q.id === id); if (r.pts.length <= 2) return toast('道路至少要有兩個端點'); commit(); r.pts.splice(idx, 1); rebuildRoads(); }
+  else if (owner === 'zone') { const z = S.state.zones.find(q => q.id === id); if (z.pts.length <= 3) return toast('區域至少要有三個轉角'); commit(); z.pts.splice(idx, 1); rebuildZones(); }
+  else return;
+  changed({ right: true });
+}
+addEventListener('pointerup', e => {
+  if (!down) return;
+  if (drag?.kind === 'mk') { controls.enabled = true; drag = null; down = null; finishMk(); return; }
+  const wasDrag = drag && drag.committed;
+  if (drag) {
+    controls.enabled = true;
+    if (wasDrag) {
+      if (drag.kind === 'insp') { scheduleSave(); }
+      else {
+        if ((drag.kind === 'handle' && (drag.h.owner === 'building' || drag.h.owner === 'height')) || drag.kind === 'building') { const id = drag.id || drag.h.id; markSync(id, drag.kind === 'building' || drag.h.owner === 'building' ? 'shape' : 'height'); rebuildBuilding(id); }
+        changed({ right: true });
+      }
+    }
+    drag = null;
+  }
+  if (!down.moved && down.btn === 0 && e.target === canvas) onClick(e);
+  down = null;
+});
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('dblclick', e => {
+  if (!P || peekBase) return;
+  if (mode.type === 'draw') { finishDraw(); return; }
+  if (mode.type !== 'select') return;
+  const h = pick(e); if (h?.type === 'handle' && !h.mid && h.owner !== 'height') removeVertex(h.owner, h.id, h.idx);
+});
+function finishMk() {
+  const a = mode.a, b = mode.b; mode.a = mode.b = null;
+  if (!a || !b) return;
+  if (mode.type === 'box') {
+    const w = Math.abs(b[0] - a[0]), d = Math.abs(b[1] - a[1]);
+    if (w < 2 || d < 2) { updateHelpers(); renderHint(); toast('按住滑鼠拖曳，拉出房子的大小（至少 2 公尺）'); return; }
+    commit(); const x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), z0 = Math.min(a[1], b[1]), z1 = Math.max(a[1], b[1]);
+    const nb = { id: uid('b_'), name: '', footprint: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], levels: 3, height: +(3 * FLOOR + 0.5).toFixed(1), heightEstimated: false, heightSrc: 'user', added: true, color: null, material: 'paint', roofColor: null, roof: { type: 'flat' }, photos: [] };
+    S.state.buildings.push(nb); markSync(nb.id, 'add'); rebuildBuilding(nb.id); setMode({ type: 'select' }); select({ type: 'building', id: nb.id, wall: null });
+    toast('拖曳屋頂上方的黑色菱形可以加減樓層');
+  } else {
+    if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 2) { updateHelpers(); renderHint(); toast('按住滑鼠，從起點拖到終點畫出道路'); return; }
+    commit(); const r = { id: uid('r_'), name: '', width: mode.width || 8, foot: false, pts: [a, b] };
+    S.state.roads.push(r); rebuildRoads(); select({ type: 'road', id: r.id }); renderModeBar(); renderHint();
+  }
+  changed();
+}
+function onClick(e) {
+  if (peekBase) return;
+  if (mode.type === 'place') { const gp = groundPoint(e); if (gp) placeProp(mode.prop, gp, e.shiftKey); return; }
+  if (mode.type === 'row') { const gp = groundPoint(e); if (gp) placeRow([gp.x, gp.z]); return; }
+  if (mode.type === 'pin') { const gp = groundPoint(e); if (!gp) return; const it = P.inspirations.find(q => q.id === mode.inspId); if (it) { it.pin = [gp.x, gp.z]; rebuildInsp(); setMode({ type: 'select' }); select({ type: 'insp', id: it.id }); renderLeft(); scheduleSave(); } return; }
+  if (mode.type === 'roofbrush') {
+    const h = pick(e); if (h?.type !== 'building') return toast('請點一棟建物');
+    commit(); const b = S.state.buildings.find(q => q.id === h.id); b.roof = structuredClone(mode.roof); rebuildBuilding(b.id);
+    mode.count = (mode.count || 0) + 1; mode.last = b.id; sel = { type: 'building', id: b.id, wall: null }; updateHelpers(); renderModeBar(); changed({ right: true }); return;
+  }
+  if (mode.type === 'draw') {
+    const gp = groundPoint(e); if (!gp) return;
+    if (mode.pts.length >= 3) { const [sx, sy] = screenOf(mode.pts[0][0], mode.pts[0][1]); if (Math.hypot(sx - e.clientX, sy - e.clientY) < 14) return finishDraw(); }
+    mode.pts.push([gp.x, gp.z]); updateHelpers(); return;
+  }
+  if (mode.type !== 'select') return;
+  const h = pick(e);
+  if (!h) return select(null);
+  if (h.type === 'handle') return;
+  if (h.type === 'building') { const keep = sel?.type === 'building' && sel.id === h.id ? sel.wall : null; return select({ type: 'building', id: h.id, wall: h.wall ?? keep }); }
+  select({ type: h.type, id: h.id });
+}
+function newPropObj(type, x, z, extra = {}) { const p = { id: uid('p_'), type, x: +x.toFixed(2), z: +z.toFixed(2), rot: 0, scale: 1, color: PROPS[type].color, ...extra }; if (type === 'sign') p.text ??= '招牌'; if (type === 'tree') { p.h ??= 7; p.crown ??= 4.5; } return p; }
+function placeProp(type, gp, keepMode) {
+  commit();
+  let first;
+  if (type === 'kit') {
+    const gid = uid('g_'), x = gp.x, z = gp.z;
+    const items = [newPropObj('locker', x, z - 0.6, { group: gid }), newPropObj('canopy', x, z, { group: gid }), newPropObj('glow', x - 2.6, z + 1.4, { group: gid }), newPropObj('glow', x + 2.6, z + 1.4, { group: gid })];
+    S.state.props.push(...items); first = items[0];
+    toast('已放下取件區：包裹櫃、雨棚和兩盞矮燈都可以各自點選調整');
+  } else { first = newPropObj(type, gp.x, gp.z); S.state.props.push(first); }
+  rebuildProps();
+  if (!keepMode) setMode({ type: 'select' });
+  select({ type: 'prop', id: first.id }); changed();
+}
+function placeRow(end) {
+  const src = S.state.props.find(p => p.id === mode.src); if (!src) return setMode({ type: 'select' });
+  const pos = rowPositions(src, end, rowSpacing); if (!pos.length) return toast('終點離得太近，再遠一點');
+  commit(); pos.forEach(([x, z]) => { const c = structuredClone(src); c.id = uid('p_'); c.x = x; c.z = z; delete c.group; S.state.props.push(c); });
+  rebuildProps(); setMode({ type: 'select' }); select({ type: 'prop', id: src.id }); changed();
+  toast(`已排出 ${pos.length} 棵，每一棵都可以再個別調整`);
+}
+function finishDraw() {
+  const pts = cleanPoly(mode.pts);
+  if (pts.length < 3) { toast('至少需要點三個轉角'); return; }
+  commit();
+  if (mode.kind === 'zone') {
+    const z = { id: uid('z_'), kind: mode.preset, label: ZONES[mode.preset].label, color: ZONES[mode.preset].color, pts };
+    S.state.zones.push(z); setMode({ type: 'select' }); rebuildZones(); select({ type: 'zone', id: z.id });
+  } else {
+    const b = { id: uid('b_'), name: '', footprint: pts, height: +(3 * FLOOR + 0.5).toFixed(1), levels: 3, heightEstimated: false, heightSrc: 'user', added: true, color: null, material: 'paint', roofColor: null, roof: { type: 'flat' }, photos: [] };
+    S.state.buildings.push(b); markSync(b.id, 'add'); setMode({ type: 'select' }); rebuildBuilding(b.id); select({ type: 'building', id: b.id, wall: null });
+  }
+  changed();
+}
+
+/* ================= 鍵盤 ================= */
+addEventListener('keydown', e => {
+  if (!P || !$('#home').classList.contains('hidden') || !$('#mapScreen').classList.contains('hidden') || !$('#modal').classList.contains('hidden')) { if (e.key === 'Escape') closeModal(); return; }
+  const inField = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName);
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && e.key.toLowerCase() === 'z' && !inField) { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if (mod && e.key.toLowerCase() === 'y' && !inField) { e.preventDefault(); redo(); return; }
+  if (inField) return;
+  if (e.key === 'Escape') { if (mode.type !== 'select') setMode({ type: 'select' }); else select(null); }
+  else if (e.key === 'Enter' && mode.type === 'draw') finishDraw();
+  else if (e.key === 'Backspace' && mode.type === 'draw') { e.preventDefault(); mode.pts.pop(); updateHelpers(); }
+  else if ((e.key === 'Delete' || e.key === 'Backspace') && sel) { e.preventDefault(); deleteSel(); }
+  else if (mod && e.key.toLowerCase() === 'd' && sel) { e.preventDefault(); duplicateSel(); }
+  else if (e.key.toLowerCase() === 'r' && sel?.type === 'prop') { commit(); const p = S.state.props.find(q => q.id === sel.id); p.rot = ((p.rot || 0) + 15) % 360; rebuildProp(p.id); changed({ right: true }); }
+  else if (e.key.toLowerCase() === 'c' && !e.repeat && !mod) peek(true);
+});
+addEventListener('keyup', e => { if (e.key.toLowerCase() === 'c') peek(false); });
+function deleteSel() {
+  if (!sel) return; const st = S.state;
+  if (sel.type === 'insp') { const it = P.inspirations.find(q => q.id === sel.id); if (it) it.pin = null; rebuildInsp(); select(null); renderLeft(); scheduleSave(); return; }
+  commit();
+  if (sel.type === 'building') { st.buildings = st.buildings.filter(b => b.id !== sel.id); markSync(sel.id, 'delete'); rebuildBuilding(sel.id); }
+  if (sel.type === 'prop') { st.props = st.props.filter(p => p.id !== sel.id); rebuildProps(); }
+  if (sel.type === 'zone') { st.zones = st.zones.filter(z => z.id !== sel.id); rebuildZones(); }
+  if (sel.type === 'road') { st.roads = st.roads.filter(r => r.id !== sel.id); rebuildRoads(); }
+  select(null); changed();
+}
+function duplicateSel() {
+  if (!sel) return; const st = S.state;
+  if (sel.type === 'prop') { commit(); const p = structuredClone(st.props.find(q => q.id === sel.id)); p.id = uid('p_'); p.x += 2; p.z += 2; delete p.group; st.props.push(p); rebuildProps(); select({ type: 'prop', id: p.id }); changed(); }
+  if (sel.type === 'zone') { commit(); const z = structuredClone(st.zones.find(q => q.id === sel.id)); z.id = uid('z_'); z.pts = z.pts.map(([x, y]) => [x + 4, y + 4]); st.zones.push(z); rebuildZones(); select({ type: 'zone', id: z.id }); changed(); }
+  if (sel.type === 'road') { commit(); const r = structuredClone(st.roads.find(q => q.id === sel.id)); r.id = uid('r_'); r.pts = r.pts.map(([x, y]) => [x + 10, y + 10]); st.roads.push(r); rebuildRoads(); select({ type: 'road', id: r.id }); changed(); }
+  if (sel.type === 'building') { commit(); const b = structuredClone(st.buildings.find(q => q.id === sel.id)); const o = obb(b.footprint, 0); const dx = o.vx * (o.W + 1), dz = o.vz * (o.W + 1); b.id = uid('b_'); delete b.osmId; b.added = true; b.footprint = b.footprint.map(([x, z]) => [+(x + dx).toFixed(2), +(z + dz).toFixed(2)]); b.photos = (b.photos || []).map(p => ({ ...p, id: uid('ph_'), fromBase: false })); st.buildings.push(b); markSync(b.id, 'add'); rebuildBuilding(b.id); select({ type: 'building', id: b.id, wall: null }); changed(); toast('已複製一棟在旁邊，可以打開「移動與外框」拖到想要的位置'); }
+}
+/* ================= 現況／方案比較 ================= */
+function peek(on) {
+  if (!P || S.isBase || peekBase === on) return;
+  peekBase = on; $('#peekBtn').classList.toggle('active', on); $('#peekBadge').classList.toggle('hidden', !on); $('#scBadge').classList.toggle('hidden', on);
+  rebuildAll(); renderHint(); renderModeBar();
+}
+const pb = $('#peekBtn');
+pb.addEventListener('pointerdown', e => { e.preventDefault(); peek(true); });
+['pointerup', 'pointerleave', 'pointercancel'].forEach(t => pb.addEventListener(t, () => peek(false)));
+
+/* ================= 介面：左側 ================= */
+function renderLeft() {
+  if (!P) return;
+  $('#scList').innerHTML = P.scenarios.map(s => `<button class="scitem ${s.id === S.id ? 'on' : ''} ${s.isBase ? 'base' : ''}" data-act="sc" data-id="${esc(s.id)}"><span class="dot"></span><span>${esc(s.name)}</span>${s.isBase ? '<span class="badge" style="margin-left:auto">基準</span>' : ''}</button>`).join('');
+  $('#scSelect').innerHTML = P.scenarios.map(s => `<option value="${esc(s.id)}" ${s.id === S.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
+  $('#scBadge').textContent = (S.isBase ? '現況' : '方案') + '：' + S.name;
+  $('#peekBtn').disabled = S.isBase; $('#peekBtn').title = S.isBase ? '切換到某個方案後，可按住比較現況' : '按住不放可暫時看現況（也可按住 C 鍵）';
+  $('[data-act=renSc]').disabled = S.isBase; $('[data-act=delSc]').disabled = S.isBase;
+  cleanPending(); const pend = P.pendingSync.length;
+  $('#planDot').classList.toggle('hidden', !pend);
+  $('#syncBox').innerHTML = pend ? `<div class="syncbar"><span>現況有 <b>${pend}</b> 項照片或資料更新，還沒套用到其他方案。</span><div class="row"><button class="btn" data-act="sync">選擇要更新的方案</button></div></div>` : '';
+  const items = [];
+  S.state.buildings.forEach(b => (b.photos || []).forEach(p => items.push({ b, p })));
+  $('#photoList').innerHTML = items.length ? items.map(({ b, p }) => { const e = IMG.get(p.imgId); return `<button class="pitem" data-act="goPhoto" data-b="${esc(b.id)}" data-w="${p.wall}" data-l="${esc(p.id)}">${e ? `<img src="${e.url}" alt="">` : '<span class="ph0"></span>'}<span>${esc(b.name || '建物')}・第 ${p.wall + 1} 面牆${p.visible === false ? '・隱藏中' : ''}${p.fromBase ? '<br><span class="tiny">來自現況</span>' : ''}</span></button>`; }).join('')
+    : '<div class="empty">還沒有照片。先點一棟樓的一面牆，再從右側上傳。</div>';
+  $('#inspList').innerHTML = P.inspirations.length ? P.inspirations.map(it => { const e = IMG.get(it.imgId); return `<div class="icard"><div class="ih" data-act="inspGo" data-id="${esc(it.id)}">${e ? `<img src="${e.url}" alt="">` : '<span class="ph0"></span>'}<div><b>${esc(it.place || '旅行靈感')}</b><span>${esc(it.note || '（沒有註記）')}</span></div></div><div class="row wrap"><button class="btn" data-act="inspGo" data-id="${esc(it.id)}">${it.pin ? '在街區上看' : '釘到街區'}</button><button class="btn" data-act="inspEdit" data-id="${esc(it.id)}">編輯</button><button class="btn danger" data-act="inspDel" data-id="${esc(it.id)}">刪除</button></div></div>`; }).join('')
+    : '<div class="empty" style="margin-top:12px">還沒有靈感。旅行時拍到喜歡的騎樓、招牌或植栽，就存一張進來。</div>';
+  const bs = S.state.buildings, est = bs.filter(b => b.heightEstimated).length;
+  const c = P.origin ? proj.inv(0, 0) : null;
+  const src = { demo: '示範街區（虛構配置）', 'demo-copy': '示範街區（虛構配置）', simple: '簡化模型＋OpenStreetMap 道路', blank: '空白街區（自己搭建）', osm: 'OpenStreetMap' }[P.kind] || 'OpenStreetMap';
+  $('#dataBox').innerHTML = `<div class="kv"><span>來源</span><span>${src}</span><span>建物</span><span>${bs.length} 棟${est ? `，其中 ${est} 棟高度為估算` : ''}</span><span>道路</span><span>${S.state.roads.length} 段</span>${P.importStats ? `<span>匯入來源</span><span>${esc(P.importStats.host || '')}</span>` : ''}${P.fetchedAt ? `<span>抓取時間</span><span>${new Date(P.fetchedAt).toLocaleDateString('zh-TW')}</span>` : ''}</div>
+  ${c ? `<p style="margin:10px 0 4px"><a class="lnk" href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${c[0].toFixed(6)},${c[1].toFixed(6)}" target="_blank" rel="noopener">查看現況（Google 街景）↗</a></p><p style="margin:0 0 8px"><a class="lnk" href="https://www.openstreetmap.org/#map=18/${c[0].toFixed(5)}/${c[1].toFixed(5)}" target="_blank" rel="noopener">在 OpenStreetMap 上查看 ↗</a></p>` : ''}
+  <p class="attr">${P.kind === 'osm' || P.kind === 'simple' ? '地圖資料 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> 貢獻者，以 ODbL 授權。' : P.kind === 'blank' ? '' : '示範街區為虛構配置，不對應真實地點。'}照片為使用者自行上傳，只存在這台電腦的瀏覽器中。</p>`;
+  updUndo();
+}
+const palBtn = (key, act, attrs, icon, label) => `<button class="pal" data-key="${key}" data-act="${act}" ${attrs}>${icon}<span>${label}</span></button>`;
+$('#palProps').innerHTML = STREET_SET.map(k => palBtn('p:' + k, 'place', `data-p="${k}"`, ICON[k], PROPS[k].label)).join('');
+$('#palKit').innerHTML = palBtn('p:kit', 'place', 'data-p="kit"', ICON.kit, '整組取件區') + KIT_SET.map(k => palBtn('p:' + k, 'place', `data-p="${k}"`, ICON[k], PROPS[k].label)).join('');
+$('#palBuild').innerHTML = palBtn('b:roof', 'roofPal', '', ICON.roof, '坡屋頂') + palBtn('b:box', 'box', '', ICON.house, '拉一棟房子') + palBtn('b:poly', 'drawB', '', ICON.building, '不規則建物');
+$('#palZones').innerHTML = palBtn('r:road', 'road', '', ICON.road, '畫道路') + Object.entries(ZONES).map(([k, v]) => palBtn('z:' + k, 'drawZ', `data-z="${k}"`, ICON[k], v.label)).join('');
+function showTab(t) { $$('#ltabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t)); $$('#left [data-pane]').forEach(d => d.classList.toggle('hidden', d.dataset.pane !== t)); }
+$('#ltabs').onclick = e => { const t = e.target.closest('[data-tab]'); if (t) showTab(t.dataset.tab); };
+
+$('#left').addEventListener('click', async e => {
+  const t = e.target.closest('[data-act]'); if (!t || !P) return; const a = t.dataset.act;
+  if (peekBase) return;
+  if (a === 'sc') switchScenario(t.dataset.id);
+  else if (a === 'dupSc') duplicateScenario();
+  else if (a === 'renSc') { const v = await promptModal('方案名稱', S.name); if (v) { S.name = v; renderLeft(); scheduleSave(); } }
+  else if (a === 'delSc') { if (await confirmModal('刪除方案', `確定要刪除「${S.name}」嗎？這個方案的改造內容會消失（照片原檔仍保留在其他方案）。`, '刪除')) { P.scenarios = P.scenarios.filter(s => s.id !== S.id); delete hist[S.id]; switchScenario(baseSc().id); } }
+  else if (a === 'sync') openSyncDialog();
+  else if (a === 'goPhoto') { selLayer = t.dataset.l; sel = { type: 'building', id: t.dataset.b, wall: +t.dataset.w }; outlineEdit = false; updateHelpers(); renderRight(); renderHint(); focusOn(t.dataset.b); if (innerWidth <= 900) $('#right').classList.add('open'); }
+  else if (a === 'place') setMode(mode.type === 'place' && mode.prop === t.dataset.p ? { type: 'select' } : { type: 'place', prop: t.dataset.p });
+  else if (a === 'drawZ') { select(null); setMode({ type: 'draw', kind: 'zone', preset: t.dataset.z, pts: [] }); }
+  else if (a === 'drawB') { select(null); setMode({ type: 'draw', kind: 'building', pts: [] }); }
+  else if (a === 'box') { select(null); setMode({ type: 'box' }); }
+  else if (a === 'road') { select(null); setMode({ type: 'road', width: 8 }); }
+  else if (a === 'roofPal') { const b = curB(); setMode({ type: 'roofbrush', fromPal: true, count: 0, roof: b && b.roof?.type !== 'flat' ? structuredClone(b.roof) : { ...ROOF_DEF } }); }
+  else if (a === 'inspAdd') inspEditModal(null);
+  else if (a === 'inspEdit') inspEditModal(P.inspirations.find(q => q.id === t.dataset.id));
+  else if (a === 'inspDel') { const it = P.inspirations.find(q => q.id === t.dataset.id); if (await confirmModal('刪除靈感', `確定要刪除「${it.place || '這則靈感'}」嗎？`, '刪除')) { P.inspirations = P.inspirations.filter(q => q !== it); if (sel?.id === it.id) select(null); rebuildInsp(); renderLeft(); scheduleSave(); } }
+  else if (a === 'inspGo') { const it = P.inspirations.find(q => q.id === t.dataset.id); if (it.pin) { focusAt(it.pin[0], it.pin[1]); select({ type: 'insp', id: it.id }); } else setMode({ type: 'pin', inspId: it.id }); }
+});
+function focusAt(x, z) { const d = new THREE.Vector3(x, 0, z).sub(controls.target); controls.target.add(d); cam.position.add(d); controls.update(); saveViewSoon(); }
+async function inspEditModal(it) {
+  const isNew = !it; it = it || { id: uid('i_'), imgId: null, note: '', place: '', pin: null, createdAt: Date.now() };
+  const pv = id => id && IMG.get(id) ? `<img src="${IMG.get(id).url}" alt="">` : '<span class="tiny">還沒有照片</span>';
+  modal(`<h2>${isNew ? '新增旅行靈感' : '編輯靈感'}</h2><div class="ibox" id="iPrev">${pv(it.imgId)}</div>
+  <div class="row"><button class="btn" data-x="pick">${it.imgId ? '換一張照片' : '選擇照片'}</button><input type="file" id="iFile" accept="image/*" hidden></div>
+  <label class="f">在哪裡看到的<input type="text" id="iPlace" maxlength="40" value="${esc(it.place)}" placeholder="例如：京都・錦市場"></label>
+  <label class="f">短註記<textarea id="iNote" maxlength="200" rows="3" placeholder="例如：騎樓下的小攤位，晚上掛一排燈">${esc(it.note)}</textarea></label>
+  <div class="row" style="justify-content:flex-end"><button class="btn" data-x="cancel">取消</button><button class="btn pri" data-x="save">${isNew ? '儲存，再點街區釘上去' : '儲存'}</button></div>`);
+  let img = it.imgId;
+  $('#iFile').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const st = await storeFile(f, 1600); img = st.id; $('#iPrev').innerHTML = pv(img); } catch (err) { toast('這張照片讀不進來'); } };
+  $('#mbox').onclick = e => {
+    const x = e.target.dataset.x; if (!x) return;
+    if (x === 'pick') $('#iFile').click();
+    else if (x === 'cancel') closeModal();
+    else if (x === 'save') {
+      it.imgId = img; it.note = $('#iNote').value.trim(); it.place = $('#iPlace').value.trim();
+      if (isNew) P.inspirations.push(it);
+      closeModal(); rebuildInsp(); renderLeft(); scheduleSave(); showTab('insp');
+      if (isNew) setMode({ type: 'pin', inspId: it.id }); else if (sel?.id === it.id) renderRight();
+    }
+  };
+}
+function focusOn(bId) {
+  if (!controls) return; const b = S.state.buildings.find(q => q.id === bId); if (!b) return; const [x, z] = centroid(b.footprint); const d = new THREE.Vector3(x, 0, z).sub(controls.target); controls.target.add(d); cam.position.add(d); controls.update(); saveViewSoon(); }
+
+/* ================= 方案操作 ================= */
+function switchScenario(id) {
+  if (peekBase) peek(false);
+  S = P.scenarios.find(s => s.id === id) || baseSc(); P.activeScenarioId = S.id;
+  validateSel(); rebuildAll(); renderAll(); scheduleSave();
+}
+function nextScName() { const used = new Set(P.scenarios.map(s => s.name)); for (const c of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') if (![...used].some(n => n.startsWith('方案 ' + c))) return '方案 ' + c; return '新方案 ' + P.scenarios.length; }
+function duplicateScenario() {
+  const ns = { id: uid('s_'), name: S.isBase ? nextScName() : S.name + ' 的複本', isBase: false, state: structuredClone(S.state) };
+  if (S.isBase) ns.state.buildings.forEach(b => (b.photos || []).forEach(p => { p.fromBase = true; }));
+  const i = P.scenarios.indexOf(S); P.scenarios.splice(i + 1, 0, ns);
+  switchScenario(ns.id);
+  toast(`已複製成「${ns.name}」。改外牆色、放樹、畫步行區都只會影響這個方案。`, { label: '改名', fn: async () => { const v = await promptModal('方案名稱', ns.name); if (v) { ns.name = v; renderLeft(); scheduleSave(); } } });
+}
+function openSyncDialog() {
+  cleanPending(); const base = baseSc(); const tset = new Set(P.pendingSync.flatMap(x => x.targets)); const others = P.scenarios.filter(s => tset.has(s.id));
+  const names = { photo: '照片', shape: '輪廓', height: '高度／樓層', add: '新增建物', delete: '刪除建物', data: '名稱資料' };
+  const list = (P.pendingSync || []).map(x => { const b = base.state.buildings.find(q => q.id === x.bId); return `<li>${esc(b?.name || (x.kind === 'delete' ? '已刪除的建物' : '建物'))}：${names[x.kind] || x.kind}</li>`; }).join('');
+  modal(`<h2>把現況的更新套用到方案</h2><p>在現況補上的照片與資料修正，可以帶到勾選的方案。方案自己的外牆色、材質、物件和地面配置不會被改動；來自現況的照片會換成最新版本。</p><ul style="margin:0;padding-left:20px">${list}</ul><div>${others.map(s => `<label class="chk"><input type="checkbox" checked value="${esc(s.id)}"> ${esc(s.name)}</label>`).join('')}</div><div class="row" style="justify-content:flex-end"><button class="btn" data-x="clear">不用了，清除提醒</button><button class="btn" data-x="cancel">稍後</button><button class="btn pri" data-x="ok">套用到勾選的方案</button></div>`);
+  $('#mbox').onclick = e => {
+    const x = e.target.dataset.x; if (!x) return;
+    if (x === 'ok') { applySync($$('#mbox input:checked').map(i => i.value)); closeModal(); }
+    else if (x === 'clear') { P.pendingSync = []; closeModal(); renderLeft(); scheduleSave(); }
+    else closeModal();
+  };
+}
+function applySync(ids) {
+  cleanPending(); const base = baseSc();
+  for (const sid of ids) {
+    const sc = P.scenarios.find(s => s.id === sid); if (!sc) continue;
+    const bIds = [...new Set(P.pendingSync.filter(x => x.targets.includes(sid)).map(x => x.bId))];
+    (hist[sid] ||= { u: [], r: [] }).u.push(JSON.stringify(sc.state));
+    for (const bId of bIds) {
+      const bb = base.state.buildings.find(b => b.id === bId); const i = sc.state.buildings.findIndex(b => b.id === bId);
+      if (!bb) { if (i >= 0) sc.state.buildings.splice(i, 1); continue; }
+      const basePhotos = structuredClone(bb.photos || []).map(p => ({ ...p, fromBase: true }));
+      if (i < 0) { const c = structuredClone(bb); c.photos = basePhotos; sc.state.buildings.push(c); continue; }
+      const t = sc.state.buildings[i];
+      Object.assign(t, { footprint: structuredClone(bb.footprint), height: bb.height, levels: bb.levels, heightEstimated: bb.heightEstimated, heightSrc: bb.heightSrc, name: bb.name });
+      t.photos = [...basePhotos, ...(t.photos || []).filter(p => !p.fromBase)];
+    }
+  }
+  P.pendingSync.forEach(x => { x.targets = x.targets.filter(t => !ids.includes(t)); }); cleanPending();
+  validateSel(); rebuildAll(); renderAll(); scheduleSave();
+  toast(ids.length ? `已更新 ${ids.length} 個方案` : '沒有勾選任何方案');
+}
+
+/* ================= 介面：右側 ================= */
+const ML = { full: '整面牆', ground: '一樓店面', custom: '自訂範圍' };
+function renderRight() {
+  const R = $('#right'); if (!P) { R.innerHTML = ''; return; }
+  if (!sel) { R.innerHTML = welcomeHTML(); return; }
+  if (sel.type === 'building') { R.innerHTML = buildingHTML(); if (sel.wall != null) setupWallEditor(); }
+  else if (sel.type === 'prop') R.innerHTML = propHTML();
+  else if (sel.type === 'zone') R.innerHTML = zoneHTML();
+  else if (sel.type === 'road') R.innerHTML = roadHTML();
+  else if (sel.type === 'insp') R.innerHTML = inspHTML();
+}
+function welcomeHTML() {
+  return `<div class="ph"><div class="kicker">${esc(P.name)}</div><h2>從這裡開始</h2></div><section class="sec"><ol class="steps">
+  <li>左側「搭建」選<b>坡屋頂</b>，點一排老公寓，每點一棟就加上屋頂</li>
+  <li>選<b>大樹</b>點一下路邊；右側調樹高、樹冠，再按<b>「排成一排」</b></li>
+  <li>選<b>整組取件區</b>，點一下轉角空地</li>
+  <li><b>點一棟樓的一面牆</b>，上傳照片貼到一樓</li>
+  <li>上方<b>「複製方案」</b>存成自己的方案，按住<b>「按住看現況」</b>比較</li></ol></section>
+  <section class="sec"><h3>小提醒</h3><p class="tip">所有內容自動存在這台電腦的瀏覽器裡，重新整理後會接著編輯。要換電腦或保險起見，請用右上角「匯出完整備份」。</p>
+  <p class="tip">點畫面上任何東西（樓、牆、屋頂、樹、道路、地面、靈感圖釘）都能在這裡修改。</p></section>`;
+}
+function roofHTML(b) {
+  const r = b.roof || { type: 'flat' };
+  let h = `<div class="seg">${[['flat', '平頂'], ['gable', '雙斜'], ['hip', '四坡']].map(([k, n]) => `<button data-act="roofType" data-k="${k}" class="${r.type === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
+  if (r.type !== 'flat') {
+    const rise = roofRise(b);
+    h += `<label class="rng">坡度 ${r.pitch}°<input type="range" min="10" max="55" step="1" value="${r.pitch}" data-rk="pitch"></label>
+    <div class="grid2"><label class="f">屋頂高度（公尺）<input type="number" min="0.3" max="25" step="0.1" value="${fmt(rise)}" data-rk="rise" id="riseIn"></label><div style="align-self:end"><button class="btn" data-act="roofRot">屋脊轉 90°</button></div></div>
+    <div class="tiny">屋頂顏色</div><div class="sw">${ROOF_SW.map(c => `<button data-act="roofColor" data-c="${c}" class="${r.color === c ? 'on' : ''}" style="background:${c}" aria-label="${c}"></button>`).join('')}<input type="color" data-rk="color" value="${r.color}" aria-label="自訂屋頂顏色"></div>
+    <div class="tiny">閣樓窗</div><div class="seg">${[0, 1, 2, 3, 4].map(n => `<button data-act="dormer" data-n="${n}" class="${(r.dormer | 0) === n ? 'on' : ''}">${n ? n + ' 個' : '不要'}</button>`).join('')}</div>
+    ${r.dormer ? `<div class="seg">${[['a', '一側'], ['b', '另一側'], ['both', '兩側']].map(([k, n]) => `<button data-act="dside" data-k="${k}" class="${(r.dside || 'a') === k ? 'on' : ''}">${n}</button>`).join('')}</div>${rise < 1.6 ? '<p class="tip">坡度太小，閣樓窗放不下，把坡度調大就會出現。</p>' : ''}` : ''}
+    <button class="btn" data-act="roofBrush">把這個屋頂套用到其他樓…</button>`;
+  } else h += `<div class="row"><span class="tiny">平頂顏色</span><input type="color" data-bk="roofColor" value="${b.roofColor || DEFAULT_ROOF}"></div>`;
+  return `<div style="display:grid;gap:8px">${h}</div>`;
+}
+function buildingHTML() {
+  const b = curB(); if (!b) return welcomeHTML();
+  const ws = wallsOf(b), c = proj ? proj.inv(...centroid(b.footprint)) : null;
+  let wall;
+  if (sel.wall == null) {
+    wall = `<p class="tip">在 3D 街區點這棟樓的一面牆，或從這裡選：</p><div class="walls">${ws.map((w, i) => { const n = (b.photos || []).filter(p => p.wall === i).length; return `<button class="btn" data-act="wall" data-i="${i}">第 ${i + 1} 面・${fmt(w.len)} m${n ? `・${n} 張` : ''}</button>`; }).join('')}</div>`;
+  } else {
+    const w = ws[sel.wall], photos = (b.photos || []).filter(p => p.wall === sel.wall).reverse();
+    wall = `<div class="wallhead"><span>第 ${sel.wall + 1} 面牆・寬 ${fmt(w.len)} m・高 ${fmt(b.height)} m</span><button class="btn" data-act="wall" data-i="-1">換一面</button></div>
+    <div class="tiny" style="margin-bottom:4px">新照片貼在</div>
+    <div class="seg" style="margin-bottom:8px">${['full', 'ground', 'custom'].map(m => `<button data-act="upmode" data-m="${m}" class="${upMode === m ? 'on' : ''}">${ML[m]}</button>`).join('')}</div>
+    <div class="row wrap"><button class="btn pri" data-act="upload">上傳照片到這面牆</button><button class="btn" data-act="sample">用範例照片試試</button></div>
+    <div class="wallbox"><canvas id="wallCv"></canvas></div><div class="tiny">拖曳照片移動，拖曳角落縮放；虛線是約 3.2 m 的樓層線。</div>
+    <div class="layers">${photos.length ? photos.map(layerHTML).join('') : '<div class="empty">這面牆還沒有照片。</div>'}</div>`;
+  }
+  return `<div class="ph"><div class="kicker">建物${b.osmId ? '・OpenStreetMap' : ''}</div><h2 id="bTitle">${esc(b.name || '未命名建物')}</h2><div>${b.heightEstimated ? '<span class="badge warn">高度為估算</span>' : ''}${b.added ? '<span class="badge">自行新增</span>' : ''}<span class="badge">${b.levels || Math.round(b.height / FLOOR)} 樓</span><span class="badge">${esc(HSRC[b.heightSrc] || '')}</span></div></div>
+  <section class="sec"><h3>這面牆的照片</h3>${wall}</section>
+  <section class="sec"><h3>屋頂${S.isBase ? '' : '（只影響這個方案）'}</h3>${roofHTML(b)}</section>
+  <section class="sec"><h3>外牆${S.isBase ? '' : '（只影響這個方案）'}</h3>
+    <div class="tiny">樓上外牆</div><div class="sw" style="margin:4px 0 10px">${SWATCH.map(c => `<button data-act="swatch" data-c="${c}" class="${(b.color || DEFAULT_WALL) === c ? 'on' : ''}" style="background:${c}" aria-label="${c}"></button>`).join('')}<input type="color" data-bk="color" value="${b.color || DEFAULT_WALL}" aria-label="自訂外牆顏色"></div>
+    <div class="row" style="margin-bottom:6px"><span class="tiny">一樓外牆</span><input type="color" data-bk="groundColor" value="${b.groundColor || b.color || DEFAULT_WALL}" aria-label="一樓外牆顏色"><button class="btn" data-act="groundSame" ${b.groundColor ? '' : 'disabled'}>跟樓上一樣</button></div>
+    <p class="tip">一樓貼了店面照片時，照片會蓋在一樓外牆上；只改樓上顏色或屋頂，照片都會留著。</p>
+    <div class="tiny">材質</div><div class="seg" style="margin:4px 0 10px;flex-wrap:wrap">${Object.entries(MATS).map(([k, v]) => `<button data-act="mat" data-m="${k}" class="${(b.material || 'paint') === k ? 'on' : ''}">${v.label}</button>`).join('')}</div>
+    <button class="btn" data-act="resetLook">外牆恢復模型白</button>
+  </section>
+  <section class="sec"><h3>尺寸與位置</h3>
+    <label class="f" style="margin-bottom:8px">名稱<input type="text" data-bk="name" value="${esc(b.name || '')}" placeholder="例如：轉角早餐店"></label>
+    <div class="grid2"><label class="f">樓層<input type="number" min="1" max="120" step="1" data-bk="levels" value="${b.levels || Math.max(1, Math.round(b.height / FLOOR))}"></label><label class="f">牆高（公尺）<input type="number" min="1" max="500" step="0.1" data-bk="height" value="${fmt(b.height)}" id="hInput"></label></div>
+    <label class="chk tiny"><input type="checkbox" data-bk="heightEstimated" ${b.heightEstimated ? 'checked' : ''}> 這個高度是估算的</label>
+    <div class="row wrap"><button class="btn ${outlineEdit ? 'on' : ''}" data-act="outline">${outlineEdit ? '完成移動與外框' : '移動與外框'}</button><button class="btn" data-act="dupB">複製這棟</button></div>
+    ${outlineEdit ? '<p class="tip" style="margin-top:8px">直接拖曳這棟樓可以整棟移動；拖曳紅點移動轉角，拖曳白點新增轉角，雙擊紅點刪除。</p>' : ''}
+    ${c ? `<p style="margin:8px 0 0"><a class="lnk" href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${c[0].toFixed(6)},${c[1].toFixed(6)}" target="_blank" rel="noopener">查看現況（街景）↗</a></p>` : ''}
+    ${b.osmId ? `<p class="attr" style="margin-top:8px">資料來源：<a href="https://www.openstreetmap.org/${esc(b.osmId)}" target="_blank" rel="noopener">OSM ${esc(b.osmId)}</a></p>` : ''}
+  </section>
+  <section class="sec"><button class="btn danger" data-act="delB">刪除這棟建物</button></section>`;
+}
+function layerHTML(p) {
+  const e = IMG.get(p.imgId); const thumb = e ? `<img src="${e.url}" alt="">` : '<img alt="">';
+  const head = `<div class="lh" data-act="lsel" data-l="${esc(p.id)}">${thumb}<div><b>${esc(p.name || '照片')}</b><br>${ML[p.mode]}${p.visible === false ? '・隱藏中' : ''} ${p.fromBase ? '<span class="badge">來自現況</span>' : ''}</div></div>`;
+  if (p.id !== selLayer) return `<div class="layer">${head}</div>`;
+  const c = p.crop;
+  return `<div class="layer sel">${head}
+  <div class="seg">${['full', 'ground', 'custom'].map(m => `<button data-act="lmode" data-m="${m}" class="${p.mode === m ? 'on' : ''}">${ML[m]}</button>`).join('')}</div>
+  <label class="rng">透明度<input type="range" min="0.1" max="1" step="0.05" value="${p.opacity}" data-lk="opacity"></label>
+  <details><summary>裁切照片</summary>${[['l', '左邊'], ['r', '右邊'], ['t', '上方'], ['b', '下方']].map(([k, n]) => `<label class="rng">裁掉${n}<input type="range" min="0" max="0.45" step="0.01" value="${c[k]}" data-lk="crop.${k}"></label>`).join('')}</details>
+  <div class="row wrap"><button class="btn" data-act="lvis">${p.visible === false ? '顯示' : '隱藏'}</button><button class="btn" data-act="rectify">四角拉正</button><button class="btn" data-act="fit">依照片比例</button>${p.srcId && p.srcId !== p.imgId ? '<button class="btn" data-act="restoreImg">還原原圖</button>' : ''}<button class="btn" data-act="lup" title="移到上層">上移</button><button class="btn" data-act="ldown" title="移到下層">下移</button><button class="btn danger" data-act="ldel">移除</button></div></div>`;
+}
+function propHTML() {
+  const p = S.state.props.find(q => q.id === sel.id); if (!p) return welcomeHTML();
+  const def = PROPS[p.type] || { name: '物件（新版才有的類型）', color: '#999999' };
+  let body = '';
+  if (p.type === 'tree') body += `<label class="rng">樹高<input type="range" min="2" max="20" step="0.5" value="${p.h ?? 7}" data-pk="h"></label><label class="rng">樹冠寬<input type="range" min="1.5" max="12" step="0.1" value="${p.crown ?? 4.5}" data-pk="crown"></label><div class="tiny" id="treeV">樹高 ${fmt(p.h ?? 7)} m・樹冠 ${fmt(p.crown ?? 4.5)} m</div>`;
+  else body += `<label class="rng">大小<input type="range" min="0.4" max="3" step="0.05" value="${p.scale || 1}" data-pk="scale"></label>`;
+  body += `<label class="rng">旋轉<input type="range" min="0" max="355" step="5" value="${p.rot || 0}" data-pk="rot"></label>
+  <div class="row"><span class="tiny">顏色</span><input type="color" data-pk="color" value="${p.color || def.color}"></div>
+  ${p.type === 'sign' ? `<label class="f">招牌文字<input type="text" data-pk="text" value="${esc(p.text || '')}" maxlength="12"></label>` : ''}`;
+  let extra = '';
+  if (p.type === 'tree') extra += `<section class="sec" style="display:grid;gap:8px"><h3>複製成一排行道樹</h3><label class="rng">間距<input type="range" min="3" max="20" step="0.5" value="${rowSpacing}" data-ui="spacing"></label><div class="tiny" id="spV">每 ${rowSpacing} 公尺一棵，高度和樹冠跟這棵一樣</div><button class="btn pri" data-act="row">排成一排（再點終點）</button></section>`;
+  if (p.group) extra += `<section class="sec" style="display:grid;gap:8px"><h3>鄰里取件區組合</h3><label class="chk tiny"><input type="checkbox" data-ui="groupDrag" ${groupDrag ? 'checked' : ''}> 拖曳時整組一起移動</label><div class="row wrap"><button class="btn" data-act="gdup">整組複製</button><button class="btn danger" data-act="gdel">整組刪除</button><button class="btn" data-act="gsplit">拆開組合</button></div></section>`;
+  return `<div class="ph"><div class="kicker">物件</div><h2>${def.name}</h2></div><section class="sec" style="display:grid;gap:10px">${body}
+  <div class="tiny">位置：東西 ${fmt(p.x)} m、南北 ${fmt(-p.z)} m（在街區上直接拖曳移動）</div>
+  <div class="row wrap"><button class="btn" data-act="pdup">複製</button><button class="btn danger" data-act="pdel">刪除</button></div></section>${extra}`;
+}
+function zoneHTML() {
+  const z = S.state.zones.find(q => q.id === sel.id); if (!z) return welcomeHTML();
+  return `<div class="ph"><div class="kicker">地面區域</div><h2>${esc(z.label || ZONES[z.kind]?.label)}</h2><div class="tiny">面積約 ${Math.round(Math.abs(polyArea(z.pts)))} 平方公尺</div></div><section class="sec" style="display:grid;gap:10px">
+  <label class="f">名稱<input type="text" data-zk="label" value="${esc(z.label || '')}"></label>
+  <div><div class="tiny">用途</div><div class="seg" style="margin-top:4px;flex-wrap:wrap">${Object.entries(ZONES).map(([k, v]) => `<button data-act="zkind" data-k="${k}" class="${z.kind === k ? 'on' : ''}">${v.label}</button>`).join('')}</div></div>
+  <div class="row"><span class="tiny">顏色</span><input type="color" data-zk="color" value="${z.color}"></div>
+  <p class="tip">拖曳區域可移動；拖曳紅點改形狀；拖曳白點新增轉角；雙擊紅點刪除轉角。</p>
+  <div class="row wrap"><button class="btn" data-act="zdup">複製</button><button class="btn danger" data-act="zdel">刪除</button></div></section>`;
+}
+function roadHTML() {
+  const r = S.state.roads.find(q => q.id === sel.id); if (!r) return welcomeHTML();
+  let L = 0; for (let i = 0; i < r.pts.length - 1; i++) L += Math.hypot(r.pts[i + 1][0] - r.pts[i][0], r.pts[i + 1][1] - r.pts[i][1]);
+  return `<div class="ph"><div class="kicker">道路</div><h2>${esc(r.name || (r.foot ? '步道' : '道路'))}</h2><div class="tiny">長約 ${Math.round(L)} 公尺</div></div><section class="sec" style="display:grid;gap:10px">
+  <label class="f">路名<input type="text" data-dk="name" value="${esc(r.name || '')}" placeholder="例如：中山路"></label>
+  <label class="rng">路寬 ${fmt(r.width)} m<input type="range" min="2" max="30" step="0.5" value="${r.width}" data-dk="width"></label>
+  <label class="chk tiny"><input type="checkbox" data-dk="foot" ${r.foot ? 'checked' : ''}> 人行道／步道樣式（顏色較淺）</label>
+  <p class="tip">拖曳道路可整段移動；拖曳紅點改路線；拖曳白點加轉折；雙擊紅點刪除端點。</p>
+  <div class="row wrap"><button class="btn" data-act="rdup">複製</button><button class="btn danger" data-act="rdel">刪除</button></div></section>`;
+}
+function inspHTML() {
+  const it = P.inspirations.find(q => q.id === sel.id); if (!it) return welcomeHTML(); const e = IMG.get(it.imgId);
+  return `<div class="ph"><div class="kicker">旅行靈感</div><h2>${esc(it.place || '旅行靈感')}</h2></div><section class="sec" style="display:grid;gap:10px">
+  ${e ? `<img class="bigimg" src="${e.url}" alt="">` : ''}<p style="margin:0;white-space:pre-wrap">${esc(it.note || '（沒有註記）')}</p>
+  <p class="tip">拖曳街區上的圖釘可以換位置。靈感屬於整個專案，每個方案都看得到。</p>
+  <div class="row wrap"><button class="btn" data-act="inspEdit">編輯</button><button class="btn" data-act="inspUnpin">取下圖釘</button></div></section>`;
+}
+
+/* 右側事件 */
+$('#right').addEventListener('click', e => { const t = e.target.closest('[data-act]'); if (t && !peekBase) rightAct(t.dataset.act, t); });
+$('#right').addEventListener('input', e => liveInput(e.target));
+$('#right').addEventListener('change', e => {
+  const el = e.target, d = el.dataset; if (d.ui) return;
+  if (!d.bk && !d.lk && !d.pk && !d.zk && !d.rk && !d.dk) return;
+  el._c = false; scheduleSave(); renderLeft();
+  if (d.bk === 'name') $('#bTitle').textContent = curB()?.name || '未命名建物';
+  if (['heightEstimated', 'levels', 'height'].includes(d.bk) || d.rk || d.dk === 'foot' || d.zk === 'label') renderRight();
+});
+function liveInput(el) {
+  const d = el.dataset;
+  if (d.ui) { if (d.ui === 'spacing') { rowSpacing = +el.value; const v = $('#spV'); if (v) v.textContent = `每 ${rowSpacing} 公尺一棵，高度和樹冠跟這棵一樣`; } if (d.ui === 'groupDrag') { groupDrag = el.checked; updateHelpers(); } return; }
+  const k = d.bk || d.lk || d.pk || d.zk || d.rk || d.dk; if (!k) return;
+  let v = el.type === 'checkbox' ? el.checked : (el.type === 'range' || el.type === 'number') ? parseFloat(el.value) : el.value;
+  if ((el.type === 'number' || el.type === 'range') && !isFinite(v)) return;
+  if (!el._c) { commit(); el._c = true; }
+  if (d.bk) {
+    const b = curB();
+    if (k === 'height') { if (v < 1) return; b.height = v; b.heightEstimated = false; b.heightSrc = 'user'; b.levels = Math.max(1, Math.round(v / FLOOR)); markSync(b.id, 'height'); }
+    else if (k === 'levels') { if (v < 1) return; b.levels = Math.round(v); b.height = +(b.levels * FLOOR + 0.5).toFixed(1); b.heightEstimated = false; b.heightSrc = 'user'; markSync(b.id, 'height'); const hi = $('#hInput'); if (hi) hi.value = fmt(b.height); }
+    else if (k === 'heightEstimated') { b.heightEstimated = v; markSync(b.id, 'height'); }
+    else if (k === 'name') { b.name = v; markSync(b.id, 'data'); }
+    else b[k] = v;
+    rebuildSoon(b.id); drawWall();
+  } else if (d.rk) {
+    const b = curB(), r = b.roof;
+    if (k === 'pitch') { r.pitch = v; const ri = $('#riseIn'); if (ri) ri.value = fmt(roofRise(b)); el.parentElement.firstChild.textContent = `坡度 ${v}° `; }
+    else if (k === 'rise') { if (v <= 0) return; const o = obb(b.footprint, r.rot); r.pitch = Math.round(clamp(Math.atan(v / (o.W / 2)) * 180 / Math.PI, 5, 70)); }
+    else if (k === 'color') r.color = v;
+    rebuildSoon(b.id);
+  } else if (d.lk) {
+    const b = curB(), p = curLayer(); if (!p) return;
+    if (k.startsWith('crop.')) p.crop[k.slice(5)] = v; else p[k] = v;
+    markSync(b.id, 'photo'); rebuildSoon(b.id); drawWall();
+  } else if (d.pk) {
+    const p = S.state.props.find(q => q.id === sel.id); p[k] = v;
+    if (k === 'rot' || k === 'scale') { const o = pObjs.get(p.id); o.rotation.y = p.rot * Math.PI / 180; o.scale.setScalar(p.scale); } else rebuildProp(p.id);
+    if (k === 'h' || k === 'crown') { const t = $('#treeV'); if (t) t.textContent = `樹高 ${fmt(p.h)} m・樹冠 ${fmt(p.crown)} m`; }
+    updateHelpers();
+  } else if (d.zk) {
+    const z = S.state.zones.find(q => q.id === sel.id); z[k] = v; rebuildZones();
+  } else if (d.dk) {
+    const r = S.state.roads.find(q => q.id === sel.id); r[k] = v; rebuildRoads(); updateHelpers();
+    if (k === 'width') el.parentElement.firstChild.textContent = `路寬 ${fmt(v)} m`;
+  }
+  updUndo();
+}
+async function rightAct(a, t) {
+  const b = curB(), st = S.state;
+  const reB = () => { rebuildBuilding(b.id); changed({ right: true }); };
+  if (a === 'wall') { const i = +t.dataset.i; sel = { ...sel, wall: i < 0 ? null : i }; const on = (b.photos || []).filter(p => p.wall === sel.wall); selLayer = on.length ? on[on.length - 1].id : null; updateHelpers(); renderRight(); renderHint(); }
+  else if (a === 'upmode') { upMode = t.dataset.m; $$('[data-act=upmode]').forEach(x => x.classList.toggle('on', x === t)); }
+  else if (a === 'upload') { $('#fileImg').value = ''; $('#fileImg').click(); }
+  else if (a === 'sample') { const cv = sampleStorefront('巷口早餐'); const s2 = await storeCanvas(cv); addLayer(s2, '範例店面照片'); }
+  else if (a === 'lsel') { selLayer = t.dataset.l; renderRight(); }
+  else if (a === 'lmode') { const p = curLayer(); commit(); if (t.dataset.m === 'custom' && p.mode !== 'custom') [p.x0, p.x1, p.y0, p.y1] = layerRect(p, b.height); p.mode = t.dataset.m; markSync(b.id, 'photo'); reB(); }
+  else if (a === 'lvis') { const p = curLayer(); commit(); p.visible = p.visible === false; markSync(b.id, 'photo'); reB(); }
+  else if (a === 'fit') { const p = curLayer(); commit(); fitLayer(b, p); markSync(b.id, 'photo'); reB(); }
+  else if (a === 'lup' || a === 'ldown') { const arr = b.photos, i = arr.findIndex(p => p.id === selLayer); let j = i; const dir = a === 'lup' ? 1 : -1; for (let k = i + dir; k >= 0 && k < arr.length; k += dir) if (arr[k].wall === arr[i].wall) { j = k; break; } if (j === i) return; commit(); [arr[i], arr[j]] = [arr[j], arr[i]]; markSync(b.id, 'photo'); reB(); }
+  else if (a === 'ldel') { commit(); b.photos = b.photos.filter(p => p.id !== selLayer); selLayer = null; markSync(b.id, 'photo'); reB(); }
+  else if (a === 'restoreImg') { const p = curLayer(); commit(); p.imgId = p.srcId; p.corners = null; const e = await getImgEntry(p.imgId); if (e) p.aspect = e.img.naturalWidth / e.img.naturalHeight; markSync(b.id, 'photo'); reB(); }
+  else if (a === 'rectify') openRectify(b, curLayer());
+  else if (a === 'swatch') { commit(); b.color = t.dataset.c === DEFAULT_WALL ? null : t.dataset.c; reB(); }
+  else if (a === 'groundSame') { commit(); b.groundColor = null; reB(); }
+  else if (a === 'mat') { commit(); b.material = t.dataset.m; reB(); }
+  else if (a === 'resetLook') { commit(); b.color = null; b.groundColor = null; b.material = 'paint'; reB(); }
+  else if (a === 'roofType') { commit(); const k = t.dataset.k; b.roof = k === 'flat' ? { ...(b.roof || {}), type: 'flat' } : { ...ROOF_DEF, ...(b.roof || {}), type: k }; reB(); }
+  else if (a === 'roofRot') { commit(); b.roof.rot = b.roof.rot ? 0 : 1; reB(); }
+  else if (a === 'roofColor') { commit(); b.roof.color = t.dataset.c; reB(); }
+  else if (a === 'dormer') { commit(); b.roof.dormer = +t.dataset.n; if (b.roof.dormer && roofRise(b) < 1.6) b.roof.pitch = Math.max(b.roof.pitch, 35); reB(); }
+  else if (a === 'dside') { commit(); b.roof.dside = t.dataset.k; reB(); }
+  else if (a === 'roofBrush') setMode({ type: 'roofbrush', count: 0, roof: structuredClone(b.roof) });
+  else if (a === 'outline') { outlineEdit = !outlineEdit; updateHelpers(); renderRight(); }
+  else if (a === 'dupB' || a === 'pdup' || a === 'zdup' || a === 'rdup') duplicateSel();
+  else if (a === 'delB' || a === 'pdel' || a === 'zdel' || a === 'rdel') deleteSel();
+  else if (a === 'row') setMode({ type: 'row', src: sel.id });
+  else if (a === 'gdup' || a === 'gdel' || a === 'gsplit') {
+    const p = st.props.find(q => q.id === sel.id), gid = p.group; commit();
+    if (a === 'gdup') { const ng = uid('g_'); const copies = st.props.filter(q => q.group === gid).map(q => ({ ...structuredClone(q), id: uid('p_'), group: ng, x: q.x + 7, z: q.z })); st.props.push(...copies); rebuildProps(); select({ type: 'prop', id: copies[0].id }); }
+    else if (a === 'gdel') { st.props = st.props.filter(q => q.group !== gid); rebuildProps(); select(null); }
+    else { st.props.forEach(q => { if (q.group === gid) delete q.group; }); renderRight(); }
+    changed();
+  }
+  else if (a === 'zkind') { const z = st.zones.find(q => q.id === sel.id); commit(); const old = z.kind; z.kind = t.dataset.k; if (z.color === ZONES[old]?.color) z.color = ZONES[z.kind].color; if (!z.label || z.label === ZONES[old]?.label) z.label = ZONES[z.kind].label; rebuildZones(); changed({ right: true }); }
+  else if (a === 'inspEdit') inspEditModal(P.inspirations.find(q => q.id === sel.id));
+  else if (a === 'inspUnpin') deleteSel();
+}
+function fitLayer(b, p) {
+  const w = wallsOf(b)[p.wall], h = b.height;
+  if (p.mode !== 'custom') { [p.x0, p.x1, p.y0, p.y1] = layerRect(p, h); p.mode = 'custom'; }
+  const c = p.crop, asp = (p.aspect || 1.5) * (1 - c.l - c.r) / Math.max(0.05, 1 - c.t - c.b);
+  let wm = (p.x1 - p.x0) * w.len, hm = wm / asp;
+  if (hm > h) { hm = h; wm = hm * asp; }
+  const cx = (p.x0 + p.x1) / 2; p.x0 = clamp(cx - wm / w.len / 2, 0, 1); p.x1 = clamp(p.x0 + wm / w.len, 0, 1); p.y1 = clamp(p.y0 + hm / h, 0, 1);
+}
+$('#fileImg').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  $('#loading').classList.remove('hidden');
+  try { const s = await storeFile(f); addLayer(s, f.name.replace(/\.[^.]+$/, '')); }
+  catch (err) { console.error(err); toast('這張照片讀不進來，請換一張 JPG 或 PNG 試試'); }
+  finally { $('#loading').classList.add('hidden'); }
+});
+function addLayer(s, name) {
+  const b = curB(); if (!b || sel.wall == null) { toast('請先點選一面牆'); return; }
+  commit();
+  const p = { id: uid('ph_'), name, wall: sel.wall, imgId: s.id, srcId: s.id, aspect: s.w / s.h, mode: upMode, x0: 0, x1: 1, y0: 0, y1: 1, crop: { l: 0, r: 0, t: 0, b: 0 }, opacity: 1, visible: true, corners: null };
+  if (upMode === 'custom') { p.mode = 'ground'; [p.x0, p.x1, p.y0, p.y1] = layerRect(p, b.height); p.x0 = 0.25; p.x1 = 0.75; p.mode = 'custom'; fitLayer(b, p); }
+  else [p.x0, p.x1, p.y0, p.y1] = layerRect(p, b.height);
+  (b.photos ||= []).push(p); selLayer = p.id; markSync(b.id, 'photo');
+  rebuildBuilding(b.id); changed({ right: true });
+  if (S.isBase && P.scenarios.length > 1) toast('照片已貼上。要不要也更新到其他方案？', { label: '選擇方案', fn: openSyncDialog });
+  else toast('照片已貼上，可在右側拖曳定位');
+}
+
+/* ---------- 牆面 2D 編輯器 ---------- */
+let wallDrag = null;
+function setupWallEditor() {
+  const cv = $('#wallCv'); if (!cv) return;
+  drawWall();
+  cv.onpointerdown = e => {
+    const b = curB(), info = cv._info; if (!info) return;
+    const pt = [e.offsetX, e.offsetY], photos = (b.photos || []).filter(p => p.wall === sel.wall && p.visible !== false);
+    const sp = curLayer();
+    if (sp && sp.visible !== false) { const r = rectPx(sp, info); const cs = [[r[0], r[3], 'bl'], [r[1], r[3], 'br'], [r[1], r[2], 'tr'], [r[0], r[2], 'tl']]; for (const [x, y, k] of cs) if (Math.hypot(x - pt[0], y - pt[1]) < 12) { wallDrag = { p: sp, corner: k, start: pt, committed: false }; cv.setPointerCapture(e.pointerId); return; } }
+    for (let i = photos.length - 1; i >= 0; i--) { const r = rectPx(photos[i], info); if (pt[0] >= r[0] && pt[0] <= r[1] && pt[1] >= r[2] && pt[1] <= r[3]) { if (selLayer !== photos[i].id) { selLayer = photos[i].id; refreshLayerList(); } wallDrag = { p: photos[i], corner: null, start: pt, committed: false }; cv.setPointerCapture(e.pointerId); cv.style.cursor = 'grabbing'; drawWall(); return; } }
+  };
+  cv.onpointermove = e => {
+    if (!wallDrag) return; const info = cv._info, b = curB(), p = wallDrag.p;
+    const du = (e.offsetX - wallDrag.start[0]) / info.cw, dv = -(e.offsetY - wallDrag.start[1]) / info.ch;
+    if (Math.abs(du) + Math.abs(dv) < 0.002) return;
+    if (!wallDrag.committed) { commit(); wallDrag.committed = true; if (p.mode !== 'custom') { [p.x0, p.x1, p.y0, p.y1] = layerRect(p, b.height); p.mode = 'custom'; } wallDrag.orig = [p.x0, p.x1, p.y0, p.y1]; }
+    let [x0, x1, y0, y1] = wallDrag.orig; const m = 0.03;
+    if (!wallDrag.corner) { const w = x1 - x0, h = y1 - y0; x0 = clamp(x0 + du, 0, 1 - w); y0 = clamp(y0 + dv, 0, 1 - h); x1 = x0 + w; y1 = y0 + h; }
+    else { const k = wallDrag.corner; if (k[1] === 'l') x0 = clamp(x0 + du, 0, x1 - m); else x1 = clamp(x1 + du, x0 + m, 1); if (k[0] === 'b') y0 = clamp(y0 + dv, 0, y1 - m); else y1 = clamp(y1 + dv, y0 + m, 1); }
+    Object.assign(p, { x0, x1, y0, y1 }); rebuildSoon(b.id); drawWall();
+  };
+  cv.onpointerup = () => { if (!wallDrag) return; const b = curB(); if (wallDrag.committed) { markSync(b.id, 'photo'); changed({ left: true }); refreshLayerList(); } wallDrag = null; cv.style.cursor = ''; };
+}
+function refreshLayerList() { const b = curB(); const box = $('.layers'); if (!box || !b) return; const photos = (b.photos || []).filter(p => p.wall === sel.wall).reverse(); box.innerHTML = photos.map(layerHTML).join(''); }
+function rectPx(p, info) { const [x0, x1, y0, y1] = layerRect(p, info.h); return [x0 * info.cw, x1 * info.cw, info.ch - y1 * info.ch, info.ch - y0 * info.ch]; }
+function drawWall() {
+  const cv = $('#wallCv'); const b = curB(); if (!cv || !b || sel?.wall == null) return;
+  const w = wallsOf(b)[sel.wall]; if (!w) return; const h = b.height;
+  const W = Math.max(120, cv.parentElement.clientWidth - 22); const s = Math.min(W / w.len, 230 / h);
+  const cw = Math.max(30, w.len * s), ch = Math.max(30, h * s), dpr = devicePixelRatio || 1;
+  cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr); cv.style.width = cw + 'px'; cv.style.height = ch + 'px';
+  cv._info = { cw, ch, h };
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.fillStyle = b.color || DEFAULT_WALL; g.fillRect(0, 0, cw, ch);
+  g.strokeStyle = 'rgba(0,0,0,.22)'; g.setLineDash([4, 4]); g.lineWidth = 1;
+  for (let y = FLOOR; y < h; y += FLOOR) { const py = ch - y * s; g.beginPath(); g.moveTo(0, py); g.lineTo(cw, py); g.stroke(); }
+  g.setLineDash([]);
+  for (const p of (b.photos || []).filter(q => q.wall === sel.wall)) {
+    const r = rectPx(p, cv._info), e = IMG.get(p.imgId);
+    if (p.visible === false) { g.strokeStyle = 'rgba(0,0,0,.35)'; g.setLineDash([3, 3]); g.strokeRect(r[0], r[2], r[1] - r[0], r[3] - r[2]); g.setLineDash([]); continue; }
+    if (e) { const iw = e.img.naturalWidth, ih = e.img.naturalHeight, c = p.crop; g.globalAlpha = p.opacity ?? 1; g.drawImage(e.img, c.l * iw, c.t * ih, Math.max(1, (1 - c.l - c.r) * iw), Math.max(1, (1 - c.t - c.b) * ih), r[0], r[2], r[1] - r[0], r[3] - r[2]); g.globalAlpha = 1; }
+  }
+  const sp = curLayer();
+  if (sp && sp.wall === sel.wall && sp.visible !== false) {
+    const r = rectPx(sp, cv._info); g.strokeStyle = '#cf4426'; g.lineWidth = 2; g.strokeRect(r[0] + 1, r[2] + 1, r[1] - r[0] - 2, r[3] - r[2] - 2);
+    g.fillStyle = '#fff'; [[r[0], r[2]], [r[1], r[2]], [r[0], r[3]], [r[1], r[3]]].forEach(([x, y]) => { g.beginPath(); g.rect(x - 6, y - 6, 12, 12); g.fill(); g.stroke(); });
+  }
+  g.strokeStyle = '#1f1d1a'; g.lineWidth = 1; g.strokeRect(0.5, 0.5, cw - 1, ch - 1);
+}
+
+/* ---------- 四角拉正 ---------- */
+function solveH(src, dst) {
+  const A = [], B = [];
+  for (let i = 0; i < 4; i++) { const [u, v] = src[i], [x, y] = dst[i]; A.push([u, v, 1, 0, 0, 0, -u * x, -v * x]); B.push(x); A.push([0, 0, 0, u, v, 1, -u * y, -v * y]); B.push(y); }
+  for (let c = 0; c < 8; c++) {
+    let m = c; for (let r = c + 1; r < 8; r++) if (Math.abs(A[r][c]) > Math.abs(A[m][c])) m = r;
+    [A[c], A[m]] = [A[m], A[c]]; [B[c], B[m]] = [B[m], B[c]];
+    for (let r = 0; r < 8; r++) { if (r === c) continue; const f = A[r][c] / A[c][c]; for (let k = c; k < 8; k++) A[r][k] -= f * A[c][k]; B[r] -= f * B[c]; }
+  }
+  return B.map((v, i) => v / A[i][i]);
+}
+function rectifyImage(img, C) {
+  const iw = img.naturalWidth, ih = img.naturalHeight; const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  let W = (d(C[0], C[1]) + d(C[3], C[2])) / 2, Hh = (d(C[0], C[3]) + d(C[1], C[2])) / 2; const k = Math.min(1, 1600 / Math.max(W, Hh)); W = Math.max(8, Math.round(W * k)); Hh = Math.max(8, Math.round(Hh * k));
+  const sc = document.createElement('canvas'); sc.width = iw; sc.height = ih; const sg = sc.getContext('2d'); sg.drawImage(img, 0, 0); const sd = sg.getImageData(0, 0, iw, ih).data;
+  const h = solveH([[0, 0], [W, 0], [W, Hh], [0, Hh]], C);
+  const oc = document.createElement('canvas'); oc.width = W; oc.height = Hh; const og = oc.getContext('2d'); const od = og.createImageData(W, Hh); const o = od.data;
+  for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) {
+    const u = x + 0.5, v = y + 0.5, den = h[6] * u + h[7] * v + 1; let sx = (h[0] * u + h[1] * v + h[2]) / den - 0.5, sy = (h[3] * u + h[4] * v + h[5]) / den - 0.5;
+    sx = clamp(sx, 0, iw - 1.001); sy = clamp(sy, 0, ih - 1.001); const x0 = sx | 0, y0 = sy | 0, fx = sx - x0, fy = sy - y0;
+    const i00 = (y0 * iw + x0) * 4, i10 = i00 + 4, i01 = i00 + iw * 4, i11 = i01 + 4, oi = (y * W + x) * 4;
+    for (let c = 0; c < 3; c++) o[oi + c] = (sd[i00 + c] * (1 - fx) + sd[i10 + c] * fx) * (1 - fy) + (sd[i01 + c] * (1 - fx) + sd[i11 + c] * fx) * fy;
+    o[oi + 3] = 255;
+  }
+  og.putImageData(od, 0, 0); return oc;
+}
+async function openRectify(b, p) {
+  if (!p) return; const e = await getImgEntry(p.srcId || p.imgId); if (!e) return toast('找不到原始照片');
+  const img = e.img, iw = img.naturalWidth, ih = img.naturalHeight;
+  modal(`<h2>四角拉正</h2><p>把四個點拖到照片裡這面牆（或店面）的四個角，按「套用」後會拉成正面照片，再貼回牆上。</p><div class="rbox"><canvas id="rcv"></canvas></div><div class="row wrap"><button class="btn" data-x="reset">重設四角</button><span class="grow"></span><button class="btn" data-x="cancel">取消</button><button class="btn pri" data-x="ok">套用</button></div>`, true);
+  const cv = $('#rcv'); const s = Math.min(Math.min(innerWidth * 0.86, 900) / iw, innerHeight * 0.58 / ih); const cw = iw * s, ch = ih * s, dpr = devicePixelRatio || 1;
+  cv.width = cw * dpr; cv.height = ch * dpr; cv.style.width = cw + 'px'; cv.style.height = ch + 'px'; const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const init = () => [[iw * .1, ih * .1], [iw * .9, ih * .1], [iw * .9, ih * .9], [iw * .1, ih * .9]];
+  let C = p.corners ? p.corners.map(c => [c[0] * iw, c[1] * ih]) : init(); let dragI = -1;
+  const lab = ['左上', '右上', '右下', '左下'];
+  const draw = () => {
+    g.clearRect(0, 0, cw, ch); g.drawImage(img, 0, 0, cw, ch);
+    const q = C.map(c => [c[0] * s, c[1] * s]);
+    g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.rect(0, 0, cw, ch); g.moveTo(...q[0]); g.lineTo(...q[3]); g.lineTo(...q[2]); g.lineTo(...q[1]); g.closePath(); g.fill('evenodd');
+    g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 1;
+    for (let t = 1; t < 4; t++) { const f = t / 4; const L = (a, b2) => [a[0] + (b2[0] - a[0]) * f, a[1] + (b2[1] - a[1]) * f]; let a = L(q[0], q[3]), c = L(q[1], q[2]); g.beginPath(); g.moveTo(...a); g.lineTo(...c); g.stroke(); a = L(q[0], q[1]); c = L(q[3], q[2]); g.beginPath(); g.moveTo(...a); g.lineTo(...c); g.stroke(); }
+    g.strokeStyle = '#cf4426'; g.lineWidth = 2; g.beginPath(); q.forEach((c, i) => i ? g.lineTo(...c) : g.moveTo(...c)); g.closePath(); g.stroke();
+    q.forEach((c, i) => { g.fillStyle = '#cf4426'; g.beginPath(); g.arc(c[0], c[1], 9, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = '500 12px "Noto Sans TC",sans-serif'; g.fillText(lab[i], c[0] + 12, c[1] - 10); });
+  };
+  draw();
+  cv.onpointerdown = ev => { const x = ev.offsetX / s, y = ev.offsetY / s; let best = -1, bd = 30 / s; C.forEach((c, i) => { const dd = Math.hypot(c[0] - x, c[1] - y); if (dd < bd) { bd = dd; best = i; } }); dragI = best; if (best >= 0) cv.setPointerCapture(ev.pointerId); };
+  cv.onpointermove = ev => { if (dragI < 0) return; C[dragI] = [clamp(ev.offsetX / s, 0, iw), clamp(ev.offsetY / s, 0, ih)]; draw(); };
+  cv.onpointerup = () => { dragI = -1; };
+  $('#mbox').onclick = async ev => {
+    const x = ev.target.dataset.x; if (!x) return;
+    if (x === 'reset') { C = init(); draw(); return; }
+    if (x === 'cancel') return closeModal();
+    if (x === 'ok') {
+      ev.target.disabled = true; ev.target.textContent = '處理中…';
+      await new Promise(r => setTimeout(r, 20));
+      const out = rectifyImage(img, C); const st = await storeCanvas(out);
+      commit(); p.srcId = p.srcId || p.imgId; p.imgId = st.id; p.aspect = st.w / st.h; p.corners = C.map(c => [c[0] / iw, c[1] / ih]); p.crop = { l: 0, r: 0, t: 0, b: 0 };
+      markSync(b.id, 'photo'); rebuildBuilding(b.id); closeModal(); changed({ right: true }); toast('已拉正並貼回牆面');
+    }
+  };
+}
+
+/* ================= 對話框與提示 ================= */
+function modal(html, wide) { $('#mbox').classList.toggle('wide', !!wide); $('#mbox').innerHTML = html; $('#mbox').onclick = null; $('#modal').classList.remove('hidden'); }
+function closeModal() { $('#modal').classList.add('hidden'); $('#mbox').innerHTML = ''; }
+$('#modal').addEventListener('pointerdown', e => { if (e.target.id === 'modal') closeModal(); });
+function confirmModal(title, text, ok = '確定') {
+  return new Promise(res => { modal(`<h2>${esc(title)}</h2><p>${esc(text)}</p><div class="row" style="justify-content:flex-end"><button class="btn" data-x="no">取消</button><button class="btn pri" data-x="yes">${esc(ok)}</button></div>`); $('#mbox').onclick = e => { const x = e.target.dataset.x; if (!x) return; closeModal(); res(x === 'yes'); }; });
+}
+function promptModal(title, val) {
+  return new Promise(res => {
+    modal(`<h2>${esc(title)}</h2><form id="pf" style="display:grid;gap:12px"><input type="text" id="pin" value="${esc(val)}" maxlength="40"><div class="row" style="justify-content:flex-end"><button class="btn" type="button" data-x="no">取消</button><button class="btn pri" type="submit">確定</button></div></form>`);
+    const i = $('#pin'); i.focus(); i.select();
+    $('#pf').onsubmit = e => { e.preventDefault(); const v = i.value.trim(); closeModal(); res(v || null); };
+    $('#mbox').onclick = e => { if (e.target.dataset.x === 'no') { closeModal(); res(null); } };
+  });
+}
+function toast(msg, act) {
+  const el = document.createElement('div'); el.className = 'tst'; el.innerHTML = `<span>${esc(msg)}</span>`;
+  if (act) { const b = document.createElement('button'); b.textContent = act.label; b.onclick = () => { el.remove(); act.fn(); }; el.appendChild(b); }
+  $('#toast').appendChild(el); setTimeout(() => el.remove(), act ? 7000 : 3200);
+}
+
+/* ================= 頂部列 ================= */
+$('#homeBtn').onclick = async () => { await flushSave(); showHome(); };
+$('#pname').addEventListener('change', e => { P.name = e.target.value.trim() || P.name; e.target.value = P.name; scheduleSave(); renderRight(); });
+$('#scSelect').addEventListener('change', e => switchScenario(e.target.value));
+$('#undoBtn').onclick = undo; $('#redoBtn').onclick = redo;
+$('#dupTop').onclick = () => { if (P && !peekBase) duplicateScenario(); };
+$('#viewSeg').onclick = e => { const v = e.target.dataset.v; if (v && v !== viewMode) { setViewMode(v); renderHint(); } };
+$('#estBtn').onclick = () => { showEst = !showEst; $('#estBtn').classList.toggle('on', showEst); rebuildBuildings(); updateHelpers(); };
+$('#exportBtn').onclick = e => { e.stopPropagation(); $('#exportMenu').classList.toggle('hidden'); };
+document.addEventListener('click', () => $('#exportMenu').classList.add('hidden'));
+$('#exportMenu').onclick = e => { const k = e.target.dataset.e; if (k === 'backup') exportProject(); if (k === 'import') { $('#fileImport').value = ''; $('#fileImport').click(); } if (k === 'png') exportPNG(); };
+$('#tglL').onclick = () => { $('#left').classList.toggle('open'); $('#right').classList.remove('open'); };
+$('#tglR').onclick = () => { $('#right').classList.toggle('open'); $('#left').classList.remove('open'); };
+function renderAll() { $('#pname').value = P.name; renderLeft(); renderRight(); renderHint(); updUndo(); }
+
+/* ================= 匯出／匯入 ================= */
+function previewNoDownload() { modal(`<h2>這裡暫時不能存成檔案</h2><p>這個預覽頁面目前無法存檔。要匯出備份或圖片，請使用下載版（用本機伺服器、GitHub Pages 或 Netlify 開啟）。預覽版的內容仍會自動存在這個瀏覽器裡。</p><div class="row" style="justify-content:flex-end"><button class="btn pri" data-x="cancel">知道了</button></div>`); $('#mbox').onclick = e => { if (e.target.dataset.x) closeModal(); }; }
+const safeName = s => (s || '專案').replace(/[^\p{L}\p{N} ._-]/gu, '').trim() || '專案';
+async function download(blob, name) {
+  if (IS_PREVIEW) {
+    let d = null; try { d = window.claude?.use ? await window.claude.use('downloads') : null; } catch (e) {}
+    if (!d) { previewNoDownload(); return false; }
+    try { await d.save({ filename: name, data: blob }); return true; } catch (e) { if (e?.code !== 'declined') toast('沒有存成檔案（' + (e?.code || e?.message || e) + '）'); return false; }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); return true; }
+const blobToDataURL = b => new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b); });
+function imageIdsOf(p) { const ids = new Set(); p.scenarios.forEach(sc => sc.state.buildings.forEach(b => (b.photos || []).forEach(ph => { ids.add(ph.imgId); if (ph.srcId) ids.add(ph.srcId); }))); (p.inspirations || []).forEach(it => it.imgId && ids.add(it.imgId)); ids.delete(null); ids.delete(undefined); return ids; }
+async function exportProject() {
+  await flushSave(); const images = {};
+  for (const id of imageIdsOf(P)) { const b = await DB.getImg(id); if (b) images[id] = await blobToDataURL(b); }
+  const data = { format: 'street-redo-backup', version: 1, exportedAt: new Date().toISOString(), project: P, images };
+  if (!(await download(new Blob([JSON.stringify(data)], { type: 'application/json' }), `${safeName(P.name)}-備份.json`))) return;
+  toast(`已匯出備份（${Object.keys(images).length} 張照片）`);
+}
+async function importBackup(file) {
+  try {
+    const data = JSON.parse(await file.text());
+    if (data.format !== 'street-redo-backup' || !data.project?.scenarios) throw new Error('這不是《如果這條街可以重來》的備份檔');
+    for (const [id, url] of Object.entries(data.images || {})) { const blob = await (await fetch(url)).blob(); await DB.putImg(id, blob); }
+    const p = data.project;
+    if (await DB.getProject(p.id)) { p.id = uid('p_'); p.name = p.name + '（匯入）'; if (p.kind === 'demo') p.kind = 'demo-copy'; }
+    p.updatedAt = Date.now(); await DB.putProject(p); await openProject(p.id);
+    toast(`已匯入「${p.name}」，照片 ${Object.keys(data.images || {}).length} 張`);
+  } catch (e) { console.error(e); toast('匯入失敗：' + (e.message || e)); }
+}
+$('#fileImport').addEventListener('change', e => { const f = e.target.files[0]; if (f) importBackup(f); });
+function exportPNG() {
+  gHelp.visible = false; renderer.render(scene, cam);
+  canvas.toBlob(async b => { gHelp.visible = true; if (await download(b, `${safeName(P.name)}-${safeName(S.name)}.png`)) toast('已輸出目前視角的圖片'); }, 'image/png');
+}
+
+/* ================= 範例照片（程式繪製） ================= */
+function sampleStorefront(name) {
+  const c = document.createElement('canvas'); c.width = 1200; c.height = 760; const g = c.getContext('2d');
+  g.fillStyle = '#e9e3d6'; g.fillRect(0, 0, 1200, 760);
+  g.strokeStyle = '#d6cebe'; g.lineWidth = 2; for (let y = 0; y < 200; y += 22) { g.beginPath(); g.moveTo(0, y); g.lineTo(1200, y); g.stroke(); }
+  g.fillStyle = '#cf4426'; g.fillRect(40, 190, 1120, 150); g.fillStyle = '#fff'; g.font = '700 96px "Noto Sans TC",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(name, 600, 268);
+  g.fillStyle = '#9aa1a6'; g.fillRect(60, 360, 520, 400); g.strokeStyle = '#7f868b'; g.lineWidth = 3; for (let y = 372; y < 760; y += 16) { g.beginPath(); g.moveTo(60, y); g.lineTo(580, y); g.stroke(); }
+  g.fillStyle = '#2f3a40'; g.fillRect(620, 360, 520, 400); g.fillStyle = '#7fa1b3'; g.fillRect(640, 380, 230, 380); g.fillRect(890, 380, 230, 380);
+  g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(660, 400, 40, 300); g.fillRect(910, 400, 40, 300);
+  g.fillStyle = '#fff6dc'; g.fillRect(150, 520, 140, 180); g.fillStyle = '#3d4246'; g.font = '500 28px "Noto Sans TC",sans-serif'; ['蛋餅 35', '吐司 30', '奶茶 25'].forEach((t, i) => g.fillText(t, 220, 560 + i * 48));
+  g.fillStyle = '#5b5348'; g.fillRect(0, 740, 1200, 20);
+  return c;
+}
+
+/* ================= 示範街區 ================= */
+async function demoProject() {
+  const B = [];
+  const add = (x0, z0, x1, z1, levels, o = {}) => { const b = { id: uid('b_'), name: o.name || '', footprint: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], levels, height: +(levels * FLOOR + 0.6).toFixed(1), heightEstimated: !!o.est, heightSrc: o.est ? 'estimate' : 'demo', color: o.color || null, material: o.mat || 'paint', roofColor: null, roof: { type: 'flat' }, photos: [] }; B.push(b); return b; };
+  const LV = [4, 3, 5, 4, 3, 4, 6, 3, 4, 5, 3, 4, 7, 4, 3];
+  const WD = [5, 4.5, 6, 5, 4, 5.5, 6.5, 4.5, 5, 6];
+  const rowX = (xs, xe, z0, z1, sgn, seed) => { let x = xs, i = seed; while (sgn > 0 ? x < xe : x > xe) { const w = WD[i % WD.length]; const nx = x + w * sgn; add(Math.min(x, nx), z0, Math.max(x, nx), z1, LV[i % LV.length], { est: i % 4 === 2 }); x = nx; i++; } };
+  const rowZ = (zs, ze, x0, x1, sgn, seed) => { let z = zs, i = seed; while (sgn > 0 ? z < ze : z > ze) { const w = WD[(i + 3) % WD.length]; const nz = z + w * sgn; add(x0, Math.min(z, nz), x1, Math.max(z, nz), LV[(i + 5) % LV.length], { est: i % 5 === 1 }); z = nz; i++; } };
+  rowX(7, 86, -26, -10, 1, 0); rowZ(-28, -84, 6, 20, -1, 2);
+  add(-40, -42, -6, -10, 12, { name: '示範大樓', mat: 'tile', color: '#ebe2d0' }); rowX(-42, -88, -26, -10, -1, 4); rowZ(-44, -84, -20, -6, -1, 6);
+  for (let i = 0; i < 6; i++) add(8 + i * 7, 11, 15 + i * 7, 26, 5, { name: `老公寓 ${i + 1} 號`, mat: 'tile', color: '#ddd0b8' });
+  rowX(51, 86, 10, 26, 1, 3); rowZ(28, 84, 6, 20, 1, 1);
+  rowX(-34, -88, 10, 26, -1, 7); rowZ(36, 84, -20, -6, 1, 4); add(-84, 40, -30, 82, 4, { name: '示範國小', color: '#ebe2d0' });
+  const shop = B.find(b => b.footprint[0][0] === 7 && b.footprint[0][1] === -26) || B[0]; shop.name = '巷口早餐店';
+  const st = await storeCanvas(sampleStorefront('巷口早餐'));
+  const wi = wallsOf(shop).reduce((best, w, i, arr) => w.n[1] > arr[best].n[1] ? i : best, 0);
+  shop.photos.push({ id: uid('ph_'), name: '範例店面照片', wall: wi, imgId: st.id, srcId: st.id, aspect: st.w / st.h, mode: 'ground', x0: 0, x1: 1, y0: 0, y1: GROUND_H / shop.height, crop: { l: 0, r: 0, t: 0, b: 0 }, opacity: 1, visible: true, corners: null });
+  const roads = [
+    { id: 'r1', name: '示範大道', width: 14, foot: false, pts: [[-110, 0], [110, 0]] },
+    { id: 'r2', name: '示範巷', width: 8, foot: false, pts: [[0, -110], [0, 110]] },
+    ...[[-8.5, -110, -5], [-8.5, 5, 110], [8.5, -110, -5], [8.5, 5, 110]].map(([z, a, b], i) => ({ id: 'f' + i, name: '人行道', width: 3, foot: true, pts: [[a, z], [b, z]] })),
+  ];
+  const props = [-70, -30, 30, 70].flatMap(x => [{ id: uid('p_'), type: 'lamp', x, z: -8, rot: 270, scale: 1, color: PROPS.lamp.color }, { id: uid('p_'), type: 'lamp', x: x + 10, z: 8, rot: 90, scale: 1, color: PROPS.lamp.color }]);
+  const base = { buildings: B, roads, props, zones: [] };
+  const a = structuredClone(base); a.buildings.forEach(b => b.photos.forEach(p => { p.fromBase = true; }));
+  a.zones.push({ id: uid('z_'), kind: 'walk', label: '巷子步行區', color: ZONES.walk.color, pts: [[-4, -100], [4, -100], [4, -7], [-4, -7]] });
+  a.zones.push({ id: uid('z_'), kind: 'plaza', label: '街角廣場', color: ZONES.plaza.color, pts: [[-34, 10], [-6, 10], [-6, 34], [-34, 34]] });
+  [[-28, 16], [-14, 28], [-26, 30], [-2.5, -30], [2.5, -55], [-2.5, -80]].forEach(([x, z]) => a.props.push({ id: uid('p_'), type: 'tree', x, z, rot: 0, scale: 1, h: 7, crown: 4.5, color: PROPS.tree.color }));
+  [[-18, 18, 0], [-22, 24, 90]].forEach(([x, z, r]) => a.props.push({ id: uid('p_'), type: 'bench', x, z, rot: r, scale: 1, color: PROPS.bench.color }));
+  a.buildings.find(b => b.name === '示範大樓').color = '#c8d2d4';
+  return { id: 'demo2', schema: 2, name: '示範街區', kind: 'demo', origin: null, extent: { hw: 100, hh: 100 }, createdAt: Date.now(), updatedAt: Date.now(), activeScenarioId: 'base', pendingSync: [], view: null,
+    inspirations: [{ id: uid('i_'), imgId: null, note: '範例：騎樓下擺一排盆栽和矮燈，晚上很有氣氛。你可以編輯或刪除這則範例。', place: '範例靈感', pin: [-20, 40], createdAt: Date.now() }],
+    scenarios: [{ id: 'base', name: '現況', isBase: true, state: base }, { id: uid('s_'), name: '範例方案：巷口綠意', isBase: false, state: a }] };
+}
+
+/* ================= OpenStreetMap ================= */
+const num = v => { if (v == null) return NaN; const m = String(v).replace(',', '.').match(/[\d.]+/); return m ? parseFloat(m[0]) : NaN; };
+function parseHeight(t) {
+  const h = num(t.height), lv = num(t['building:levels']), rl = num(t['roof:levels']) || 0;
+  if (h > 0) return { height: +h.toFixed(1), levels: lv > 0 ? lv : Math.max(1, Math.round(h / FLOOR)), est: false, src: 'osm-height' };
+  if (lv > 0) return { height: +((lv + rl) * FLOOR + 0.5).toFixed(1), levels: lv, est: false, src: 'osm-levels' };
+  const G = { house: 3, detached: 3, semidetached_house: 3, terrace: 4, residential: 5, apartments: 8, commercial: 5, retail: 3, office: 8, industrial: 2, warehouse: 2, school: 4, university: 5, hospital: 6, temple: 2, church: 2, garage: 1, garages: 1, shed: 1, roof: 1, hut: 1, kiosk: 1, train_station: 2, parking: 4, construction: 2 };
+  const g = G[t.building] ?? 4; return { height: +(g * FLOOR + 0.5).toFixed(1), levels: g, est: true, src: 'estimate' };
+}
+const RW = { motorway: 20, trunk: 18, primary: 16, secondary: 13, tertiary: 10, unclassified: 7, residential: 7, living_street: 5, service: 4.5, pedestrian: 6, track: 3, footway: 2, path: 1.8, cycleway: 2, steps: 2, motorway_link: 8, trunk_link: 8, primary_link: 8, secondary_link: 7, tertiary_link: 6 };
+const FOOT = new Set(['footway', 'path', 'cycleway', 'steps', 'pedestrian', 'track', 'bridleway']);
+const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+function overpassOnce(q, onStatus, eps) {
+  const OVERPASS = eps;
+  return new Promise((resolve, reject) => {
+    const errs = [], ctrls = []; let done = false, next = 0, failed = 0;
+    const tryEp = () => {
+      if (done || next >= OVERPASS.length) return;
+      const ep = OVERPASS[next++], host = new URL(ep).host, c = new AbortController(); ctrls.push(c);
+      const to = setTimeout(() => c.abort(), 45000);
+      onStatus?.(`正在向 ${host} 要資料…`);
+      fetch(ep, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: c.signal })
+        .then(async r => {
+          const txt = await r.text();
+          if (!r.ok) throw new Error(`回應 ${r.status}${r.status === 429 ? '（請求太頻繁）' : r.status >= 502 ? '（伺服器滿載）' : ''}`);
+          let j; try { j = JSON.parse(txt); } catch (e) { const m = txt.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').match(/Error\s*:?[^.]{0,70}/); throw new Error('回傳的不是資料' + (m ? `（${m[0].trim()}）` : '')); }
+          if (!Array.isArray(j.elements)) throw new Error('資料格式不對');
+          if (j.remark && /error/i.test(j.remark)) throw new Error(j.remark.slice(0, 80));
+          return j;
+        })
+        .then(j => { clearTimeout(to); if (done) return; done = true; ctrls.forEach(x => x !== c && x.abort()); resolve({ json: j, host }); })
+        .catch(e => {
+          clearTimeout(to); if (done) return;
+          errs.push(`${host}：${e.name === 'AbortError' ? '逾時沒有回應' : e instanceof TypeError ? '連不上（網路或瀏覽器擋住）' : e.message || e}`);
+          if (++failed >= OVERPASS.length) { done = true; reject(Object.assign(new Error('開放地圖的資料伺服器目前都沒有正常回應'), { details: errs })); } else tryEp();
+        });
+    };
+    tryEp();
+    const stag = setInterval(() => { if (done || next >= OVERPASS.length) clearInterval(stag); else tryEp(); }, 8000);
+  });
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function overpass(q, onStatus) {
+  let eps = OVERPASS.slice(), all = [];
+  for (let round = 0; round < 3; round++) {
+    try { return await overpassOnce(q, onStatus, eps); }
+    catch (e) {
+      all.push(...(e.details || []).map(d => `第 ${round + 1} 輪・${d}`));
+      eps = eps.filter(ep => !(e.details || []).some(d => d.startsWith(new URL(ep).host) && d.includes('不是資料')));
+      if (round === 2 || !eps.length) break;
+      const wait = [4, 10][round];
+      for (let t = wait; t > 0; t--) { onStatus?.(`資料伺服器忙碌，${t} 秒後重試（第 ${round + 2} 輪）`); await sleep(1000); }
+    }
+  }
+  throw Object.assign(new Error('開放地圖的資料伺服器目前都忙碌或沒有正常回應'), { details: all });
+}
+async function fetchOSM(lat, lon, size, onStatus) {
+  const half = size / 2, dLat = half / 110540, dLon = half / (111320 * Math.cos(lat * Math.PI / 180));
+  const bb = (k) => `${(lat - dLat * k).toFixed(6)},${(lon - dLon * k).toFixed(6)},${(lat + dLat * k).toFixed(6)},${(lon + dLon * k).toFixed(6)}`;
+  return overpass(`[out:json][timeout:30];(way["building"](${bb(1.05)});relation["building"](${bb(1.05)});way["highway"](${bb(1.5)}););out geom;`, onStatus);
+}
+async function nominatim(q) {
+  let r; try { r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&accept-language=zh-TW&q=${encodeURIComponent(q)}`); } catch (e) { throw new Error('連不上搜尋服務（網路或瀏覽器擋住）'); }
+  if (!r.ok) throw new Error(`搜尋服務回應 ${r.status}${r.status === 429 ? '（請求太頻繁，稍等一下）' : ''}`);
+  return (await r.json()).map(x => ({ name: x.name || q, label: x.display_name, lat: +x.lat, lon: +x.lon }));
+}
+async function searchPlaces(q, onStatus) {
+  const res = await nominatim(q);
+  if (res.length) return res;
+  const core = q.replace(/(交叉口|十字路口)$/, '').replace(/口$/, '').trim();
+  const parts = core.split(/\s*(?:與|和|跟|及|&|＆|、|\/|,|，|\s)\s*/).filter(Boolean);
+  if (parts.length < 2) return [];
+  const [A0, B0] = parts, road = t => t.replace(/^.*?[市縣](?=.)/, '').replace(/^.*?區(?=.)/, ''), A = road(A0), B = road(B0), clean = t => t.replace(/[.*+?^${}()|[\]\\"]/g, '');
+  onStatus?.(`找不到這個寫法，改找「${A}」與「${B}」的路口…`);
+  let cands = (await nominatim(A0)).slice(0, 3); if (!cands.length && A0 !== A) cands = (await nominatim(A)).slice(0, 3);
+  if (!cands.length) return [];
+  for (const c of cands) {
+    let json;
+    try { ({ json } = await overpass(`[out:json][timeout:20];way["highway"]["name"~"${clean(A)}"](around:2000,${c.lat},${c.lon})->.a;way["highway"]["name"~"${clean(B)}"](around:2000,${c.lat},${c.lon})->.b;node(w.a)(w.b);out;`, onStatus)); }
+    catch (e) { onStatus?.('路口資料伺服器忙碌，先列出找到的路段'); return cands.map(c2 => ({ ...c2, name: A, label: `${c2.label}（請在地圖上點兩條路交會的地方）` })); }
+    const nodes = json.elements.filter(e => e.type === 'node'), groups = [];
+    for (const n of nodes) { const g = groups.find(g => Math.hypot((g.lat - n.lat) * 110540, (g.lon - n.lon) * 101000) < 40); if (g) { g.n++; g.lat += (n.lat - g.lat) / g.n; g.lon += (n.lon - g.lon) / g.n; } else groups.push({ lat: n.lat, lon: n.lon, n: 1 }); }
+    if (groups.length) { const area = c.label.split(',').map(t => t.trim()).filter(t => /[區市縣鄉鎮]$/.test(t)).slice(0, 2).join('・'); return groups.slice(0, 6).map((g, i) => ({ name: `${A}與${B}口`, label: `${A} 與 ${B} 路口${groups.length > 1 ? ` 第 ${i + 1} 處` : ''}${area ? '・' + area : ''}`, lat: g.lat, lon: g.lon })); }
+  }
+  return [];
+}
+function osmToState(json, lat, lon, size) {
+  const pj = makeProj(lat, lon), half = size / 2, rh = half * 1.5, B = [], R = [];
+  for (const el of json.elements || []) {
+    const t = el.tags || {};
+    if (t.building && (el.type === 'way' || el.type === 'relation')) {
+      if (t.building === 'no' || t.location === 'underground') continue;
+      const rings = el.type === 'way' ? (el.geometry ? [el.geometry] : []) : (el.members || []).filter(m => m.role === 'outer' && m.geometry?.length > 3 && m.geometry[0].lat === m.geometry[m.geometry.length - 1].lat && m.geometry[0].lon === m.geometry[m.geometry.length - 1].lon).map(m => m.geometry);
+      rings.forEach((ring, k) => {
+        const pts = cleanPoly(ring.map(g => pj.fwd(g.lat, g.lon))); if (pts.length < 3 || Math.abs(polyArea(pts)) < 4) return;
+        const [cx, cz] = centroid(pts); if (Math.abs(cx) > half || Math.abs(cz) > half) return;
+        const H0 = parseHeight(t);
+        B.push({ id: `osm_${el.type[0]}${el.id}${k ? '_' + k : ''}`, osmId: `${el.type}/${el.id}`, name: t.name || (t['addr:street'] ? `${t['addr:street']}${t['addr:housenumber'] ? ' ' + t['addr:housenumber'] + '號' : ''}` : ''), footprint: pts, height: H0.height, levels: H0.levels, heightEstimated: H0.est, heightSrc: H0.src, color: null, material: 'paint', roofColor: null, photos: [] });
+      });
+    } else if (el.type === 'way' && t.highway && el.geometry && t.highway !== 'corridor' && t.highway !== 'proposed' && t.highway !== 'construction') {
+      const all = el.geometry.map(g => pj.fwd(g.lat, g.lon)); const inside = p => Math.abs(p[0]) < rh && Math.abs(p[1]) < rh;
+      let run = [];
+      const flush = () => { if (run.length > 1) R.push({ id: `osm_w${el.id}_${R.length}`, name: t.name || '', width: num(t.width) || (num(t.lanes) ? num(t.lanes) * 3.3 : RW[t.highway] ?? 6), foot: FOOT.has(t.highway) || t.footway === 'sidewalk', pts: run.map(p => [+p[0].toFixed(2), +p[1].toFixed(2)]) }); run = []; };
+      all.forEach((p, i) => { if (inside(p) || (all[i - 1] && inside(all[i - 1])) || (all[i + 1] && inside(all[i + 1]))) run.push(p); else flush(); }); flush();
+    }
+  }
+  R.sort((a, b) => (b.foot ? 0 : 1) - (a.foot ? 0 : 1));
+  return { buildings: B, roads: R };
+}
+function simplifiedBlocks(roads) {
+  const B = []; const mk = (x0, z0, x1, z1, i) => B.push({ id: uid('b_'), name: '簡化量體', footprint: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], levels: 4, height: 13.3, heightEstimated: true, heightSrc: 'estimate', color: null, material: 'paint', roofColor: null, photos: [] });
+  [[1, 1], [-1, 1], [1, -1], [-1, -1]].forEach(([sx, sz], i) => mk(sx * 12, sz * 12, sx * 42, sz * 36, i));
+  if (!roads.length) roads.push({ id: 'r1', name: '', width: 10, foot: false, pts: [[-90, 0], [90, 0]] }, { id: 'r2', name: '', width: 8, foot: false, pts: [[0, -90], [0, 90]] });
+  return B;
+}
+function newProject({ name, kind, lat, lon, size, buildings, roads }) {
+  buildings.forEach(b => { b.roof ||= { type: 'flat' }; });
+  return { id: uid('p_'), schema: 2, name, kind, origin: lat != null ? { lat, lon } : null, extent: { hw: size / 2, hh: size / 2 }, fetchedAt: kind === 'osm' || kind === 'simple' ? Date.now() : null, createdAt: Date.now(), updatedAt: Date.now(), activeScenarioId: 'base', pendingSync: [], inspirations: [], view: null, scenarios: [{ id: 'base', name: '現況', isBase: true, state: { buildings, roads, props: [], zones: [] } }] };
+}
+function migrate(p) {
+  if (!p.schema || p.schema < 2) { const roads = p.roads || []; p.scenarios.forEach(s => { s.state.roads ||= structuredClone(roads); }); delete p.roads; p.schema = 2; }
+  p.inspirations ||= []; p.pendingSync ||= [];
+  p.scenarios.forEach(s => { s.state.roads ||= []; s.state.props ||= []; s.state.zones ||= []; s.state.buildings.forEach(b => { b.roof ||= { type: 'flat' }; b.photos ||= []; }); });
+  return p;
+}
+
+/* ================= 地圖選點 ================= */
+let lmap = null, lrect = null, lpin = null, lcenter = { lat: 25.0263, lng: 121.5291 };
+function ensureLeaflet() {
+  if (window.L) return Promise.resolve();
+  return new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'; s.onload = res; s.onerror = () => rej(new Error('地圖元件載入失敗')); document.head.appendChild(s); });
+}
+function mNotice(html) { $('#mNotice').innerHTML = html ? `<div class="note">${html}</div>` : ''; }
+const MSTEP = { map: ['地圖底圖', 'wait', ''], search: ['地點搜尋', 'idle', '可略過，直接在地圖上點路口'], import: ['建物匯入', 'idle', ''] };
+function setStep(k, st, msg = '') { MSTEP[k][1] = st; MSTEP[k][2] = msg; $('#mSteps').innerHTML = Object.values(MSTEP).map(([n, s2, m]) => `<div class="step ${s2}"><b>${n}</b><span>${{ idle: '尚未開始', wait: '進行中', ok: '成功', fail: '失敗' }[s2]}${m ? '：' + esc(m) : ''}</span></div>`).join(''); }
+function saveMapSel() { try { localStorage.setItem('sr_map_last', JSON.stringify({ lat: lcenter.lat, lng: lcenter.lng, size: +$('#mSize').value, name: $('#mName').value })); } catch (e) {} }
+function mActions(html) { $('#mActions').innerHTML = html ? `<div class="box">${html}</div>` : ''; }
+$('#mActions').addEventListener('click', async e => {
+  const a = e.target.dataset.ma; if (!a) return;
+  if (a === 'retry') { mActions(''); $('#mGo').click(); }
+  else if (a === 'simple') { const size = +$('#mSize').value; const p = newProject({ name: $('#mName').value.trim() || '我的路口', kind: 'simple', lat: lcenter.lat, lon: lcenter.lng, size, buildings: simplifiedBlocks(lastRoads || []), roads: lastRoads || [] }); await DB.putProject(p); mActions(''); await openProject(p.id); }
+  else if (a === 'demo') { mActions(''); let p = await DB.getProject('demo2'); if (!p) { p = await demoProject(); await DB.putProject(p); } openProject('demo2'); }
+});
+let lastRoads = null;
+async function openMap() {
+  setStep('search', MSTEP.search[1], MSTEP.search[2]);
+  if (IS_PREVIEW) {
+    modal(`<h2>真實街區需要用下載版開啟</h2><p>這個預覽頁面在 Claude 裡執行，瀏覽器不允許它連線到 OpenStreetMap 的地圖和資料服務。示範街區和空白街區在這裡都能完整操作；要用真實路口開局，請下載網站檔案，用本機伺服器、GitHub Pages 或 Netlify 開啟。</p><div class="row" style="justify-content:flex-end"><button class="btn pri" data-x="cancel">知道了</button></div>`);
+    $('#mbox').onclick = e => { if (e.target.dataset.x) closeModal(); }; return;
+  }
+  $('#home').classList.add('hidden'); $('#mapScreen').classList.remove('hidden');
+  try { const m = JSON.parse(localStorage.getItem('sr_map_last') || 'null'); if (m && !lmap) { lcenter = { lat: m.lat, lng: m.lng }; $('#mSize').value = m.size || 180; if (m.name) $('#mName').value = m.name; } } catch (e) {}
+  if (MSTEP.map[1] !== 'ok') setStep('map', 'wait', '載入圖磚中'); else setStep('map', 'ok', MSTEP.map[2]);
+  mNotice(IS_FILE ? '你現在是直接雙擊開啟檔案（網址開頭是 file://）。這樣 OpenStreetMap 的地圖圖磚多半會被拒絕。請改用本機伺服器開啟：在檔案所在資料夾執行 <b>python3 -m http.server 8000</b>，再打開 http://localhost:8000；或把資料夾放到 GitHub Pages、Netlify。' : '');
+  try { await ensureLeaflet(); } catch (e) { setStep('map', 'fail', '地圖元件（Leaflet）載入失敗，請確認網路'); mActions('<p>地圖元件載不進來，暫時無法選路口。</p><div class="row wrap"><button class="btn" data-ma="demo">改玩示範街區</button></div>'); return; }
+  if (!lmap) {
+    lmap = L.map('lmap', { zoomControl: true }).setView(lcenter, 17);
+    let tl = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 貢獻者' }).addTo(lmap);
+    let errs = 0, ok = 0, carto = false;
+    const watch = layer => { layer.on('tileload', () => { ok++; if (ok === 1) setStep('map', 'ok', carto ? 'CARTO 底圖' : 'OpenStreetMap 圖磚'); }); layer.on('tileerror', () => { errs++; if (errs >= 6 && ok === 0) { if (carto) setStep('map', 'fail', '圖磚都載不出來；仍可在空白處點選位置'); if (!carto) { carto = true; errs = 0; lmap.removeLayer(tl); tl = L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', { subdomains: 'abcd', maxZoom: 20, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 貢獻者 &copy; CARTO' }).addTo(lmap); watch(tl); mNotice('OpenStreetMap 的圖磚伺服器拒絕了這個頁面的請求，已改用 CARTO 底圖（內容一樣來自 OpenStreetMap）。' + (IS_FILE ? '建議改用本機伺服器開啟。' : '')); } else mNotice('地圖底圖載入失敗。可能是網路被擋，或頁面是直接雙擊開啟（file://）。你仍可以在空白處點選位置後建立專案；建議用本機伺服器、GitHub Pages 或 Netlify 開啟。'); } }); };
+    watch(tl);
+    lrect = L.rectangle([[0, 0], [0, 0]], { color: '#cf4426', weight: 2, dashArray: '6 4', fillOpacity: 0.08, interactive: false }).addTo(lmap);
+    lpin = L.marker(lcenter, { draggable: true, icon: L.divIcon({ className: '', html: '<div class="pin"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }) }).addTo(lmap);
+    lpin.on('dragend', e => { lcenter = e.target.getLatLng(); updRect(); saveMapSel(); });
+    lpin.on('drag', e => { lcenter = e.target.getLatLng(); updRect(); });
+    lmap.on('click', e => { lcenter = e.latlng; lpin.setLatLng(lcenter); updRect(); saveMapSel(); });
+  }
+  setTimeout(() => { lmap.invalidateSize(); updRect(); }, 50);
+}
+function updRect() {
+  const size = +$('#mSize').value; $('#mSizeV').textContent = size; const half = size / 2;
+  const dLat = half / 110540, dLon = half / (111320 * Math.cos(lcenter.lat * Math.PI / 180));
+  lrect.setBounds([[lcenter.lat - dLat, lcenter.lng - dLon], [lcenter.lat + dLat, lcenter.lng + dLon]]);
+}
+$('#mSize').addEventListener('input', () => lrect && updRect());
+$('#mSearch').addEventListener('submit', async e => {
+  e.preventDefault(); const q = $('#mQ').value.trim(); if (!q) return;
+  $('#mRes').innerHTML = ''; setStep('search', 'wait', '搜尋「' + q + '」');
+  try {
+    const js = await searchPlaces(q, t => setStep('search', 'wait', t));
+    if (!js.length) { setStep('search', 'fail', '找不到。試試只打一條路名（例如「迪化街一段」），再到地圖上點路口'); return; }
+    setStep('search', 'ok', `找到 ${js.length} 個結果，點一個移過去`);
+    $('#mRes').innerHTML = js.map((x, i) => `<button type="button" data-i="${i}">${esc(x.label)}</button>`).join('');
+    $$('#mRes button').forEach(b => b.onclick = () => { const x = js[+b.dataset.i]; lcenter = { lat: x.lat, lng: x.lon }; lmap?.setView(lcenter, 18); lpin?.setLatLng(lcenter); if (lrect) updRect(); $('#mName').value = x.name.slice(0, 30); saveMapSel(); });
+    if (js.length === 1) $('#mRes button').click();
+  } catch (err) { setStep('search', 'fail', (err.message || String(err)) + '。可以直接在地圖上點選路口'); }
+});
+$('#mapScreen').addEventListener('click', e => { if (e.target.dataset.m === 'back') { $('#mapScreen').classList.add('hidden'); showHome(); } });
+$('#mGo').onclick = async () => {
+  const size = +$('#mSize').value, name = $('#mName').value.trim() || '我的路口', lat = lcenter.lat, lon = lcenter.lng;
+  const btn = $('#mGo'); btn.disabled = true; mActions(''); saveMapSel();
+  setStep('import', 'wait', `範圍 ${size} 公尺見方`); const st = t => setStep('import', 'wait', t);
+  try {
+    const { json, host } = await fetchOSM(lat, lon, size, st); st('整理資料中');
+    const { buildings, roads } = osmToState(json, lat, lon, size); lastRoads = roads;
+    if (!buildings.length) {
+      setStep('import', 'fail', `這個範圍在開放地圖上${roads.length ? `只有 ${roads.length} 段道路，` : ''}沒有建物輪廓`);
+      mActions(`<p>路口位置已保留。可以移動紅框換個位置再試，或：</p><div class="row wrap"><button class="btn pri" data-ma="simple">用簡化量體開始（保留道路）</button><button class="btn" data-ma="demo">改玩示範街區</button></div>`);
+      return;
+    }
+    const est = buildings.filter(b => b.heightEstimated).length;
+    const p = newProject({ name, kind: 'osm', lat, lon, size, buildings, roads }); p.importStats = { buildings: buildings.length, roads: roads.length, est, host, at: Date.now() };
+    setStep('import', 'ok', `${buildings.length} 棟建物、${roads.length} 段道路`);
+    await DB.putProject(p); await openProject(p.id);
+    toast(`已匯入 ${buildings.length} 棟建物、${roads.length} 段道路${est ? `（${est} 棟高度為估算）` : ''}。開放地圖沒畫到的房子，可以用「拉一棟房子」補上`, { label: '知道了', fn: () => {} });
+  } catch (e) {
+    console.error(e, e.details);
+    setStep('import', 'fail', e.message || String(e));
+    mActions(`<p>路口位置已保留，可以直接重試（資料伺服器滿載時，等一兩分鐘通常就會恢復）。</p><div class="row wrap"><button class="btn pri" data-ma="retry">重試匯入</button><button class="btn" data-ma="simple">先用簡化模型開始</button><button class="btn" data-ma="demo">改玩示範街區</button></div>${e.details ? `<details><summary>各伺服器的回應</summary>${e.details.map(d => `<div>${esc(d)}</div>`).join('')}</details>` : ''}${IS_FILE ? '<p class="tiny">另外你是直接雙擊開啟檔案，建議改用本機伺服器、GitHub Pages 或 Netlify。</p>' : ''}`);
+  } finally { btn.disabled = false; }
+};
+
+/* ================= 首頁與專案 ================= */
+async function showHome() {
+  peekBase = false; $('#mapScreen').classList.add('hidden'); $('#home').classList.remove('hidden');
+  const list = (await DB.allProjects()).sort((a, b) => b.updatedAt - a.updatedAt);
+  $('#projList').innerHTML = list.length ? list.map(p => `<div class="prow"><div class="grow" data-open="${esc(p.id)}"><b>${esc(p.name)}</b><div class="tiny">${{ demo: '示範', 'demo-copy': '示範', simple: '簡化模型', blank: '空白街區', osm: '真實街區' }[p.kind] || '真實街區'}・${p.scenarios.length - 1} 個方案・${new Date(p.updatedAt).toLocaleString('zh-TW', { dateStyle: 'medium', timeStyle: 'short' })}</div></div><button class="btn" data-open="${esc(p.id)}">開啟</button><button class="btn danger" data-del="${esc(p.id)}">刪除</button></div>`).join('')
+    : '<div class="empty">還沒有專案。先打開示範街區玩玩看吧。</div>';
+  $('#homeNote').innerHTML = IS_PREVIEW ? '<div class="note">這是 Claude 裡的預覽版：示範街區、空白街區、照片、方案與旅行靈感都能操作，內容存在這個瀏覽器。真實街區開局需要用下載版開啟。</div>' : IS_FILE ? '<div class="note">你是直接雙擊開啟檔案。示範與空白街區可以用，但真實街區的地圖可能載不出來，建議用本機伺服器、GitHub Pages 或 Netlify 開啟。</div>' : '';
+  if (!DB.ok) $('#projList').insertAdjacentHTML('afterbegin', '<div class="empty">這個瀏覽器不允許本機儲存（可能是無痕模式），重新整理後內容會消失，請記得匯出備份。</div>');
+}
+$('#home').addEventListener('click', async e => {
+  const h = e.target.closest('[data-h]')?.dataset.h, o = e.target.closest('[data-open]')?.dataset.open, d = e.target.closest('[data-del]')?.dataset.del;
+  if (h === 'demo') { let p = await DB.getProject('demo2'); if (!p) { p = await demoProject(); await DB.putProject(p); } openProject('demo2'); }
+  else if (h === 'blank') { const name = await promptModal('幫這個空白街區取個名字', '我的社區'); if (!name) return; const p = newProject({ name, kind: 'blank', size: 200, buildings: [], roads: [] }); await DB.putProject(p); await openProject(p.id); toast('從左側「搭建」選「畫道路」或「拉一棟房子」開始'); }
+  else if (h === 'map') openMap();
+  else if (h === 'import') { $('#fileImport').value = ''; $('#fileImport').click(); }
+  else if (o) openProject(o);
+  else if (d) {
+    const p = await DB.getProject(d);
+    if (await confirmModal('刪除專案', `確定要刪除「${p.name}」？所有方案與照片都會從這台電腦移除，無法復原（除非你有匯出備份）。`, '刪除')) {
+      await DB.delProject(d); const keep = new Set(); (await DB.allProjects()).forEach(q => imageIdsOf(q).forEach(i => keep.add(i)));
+      for (const i of imageIdsOf(p)) if (!keep.has(i)) { await DB.delImg(i); IMG.delete(i); }
+      try { if (localStorage.getItem('sr_last') === d) localStorage.removeItem('sr_last'); } catch (e) {}
+      showHome();
+    }
+  }
+});
+async function openProject(id) {
+  const p = await DB.getProject(id); if (!p) return showHome();
+  P = migrate(p); S = P.scenarios.find(s => s.id === P.activeScenarioId) || P.scenarios[0];
+  proj = P.origin ? makeProj(P.origin.lat, P.origin.lon) : null;
+  try { localStorage.setItem('sr_last', id); } catch (e) {}
+  hist = {}; sel = null; selLayer = null; outlineEdit = false; peekBase = false; mode = { type: 'select' };
+  $('#home').classList.add('hidden'); $('#mapScreen').classList.add('hidden'); $('#loading').classList.remove('hidden');
+  await Promise.all([...imageIdsOf(P)].map(getImgEntry));
+  buildStatic(); restoreView(); rebuildAll(); renderAll(); setMode({ type: 'select' }); showTab('build');
+  $('#loading').classList.add('hidden'); $('#saveState').textContent = DB.ok ? '已存在這台電腦' : '未儲存';
+}
+
+/* ================= 啟動 ================= */
+await DB.open();
+window.__app = { searchPlaces, overpass, osmToState, get rowSpacing() { return rowSpacing; }, roofRise, get P() { return P; }, get S() { return S; }, get sel() { return sel; }, select, switchScenario, flushSave, DB, wallsOf, peek, exportProject, importBackup, openProject, setViewMode, get mode() { return mode; }, camera: () => cam, canvas };
+const last = (() => { try { return localStorage.getItem('sr_last'); } catch (e) { return null; } })();
+if (last && await DB.getProject(last)) openProject(last); else showHome();
+}
+</script>
+</body>
+</html>
