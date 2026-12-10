@@ -123,6 +123,13 @@ aside{background:var(--paper);overflow-y:auto;overscroll-behavior:contain}
 #left{border-right:1px solid var(--line)}
 #right{border-left:1px solid var(--line)}
 .sec{padding:14px;border-bottom:1px solid var(--line)}
+.sec.fold>h3{display:flex;align-items:center;gap:6px;cursor:pointer;user-select:none;margin-bottom:10px}
+.sec.fold>h3 .chev{margin-left:auto;color:var(--mute);font-size:12px;transition:transform .15s}
+.sec.fold.closed>h3{margin-bottom:0}.sec.fold.closed>h3 .chev{transform:rotate(-90deg)}
+.sec.fold.closed>:not(h3){display:none!important}
+.sec.fold .dh{cursor:grab;color:#b3ab9d;font-size:13px;letter-spacing:-3px;padding:2px 4px 2px 0;touch-action:none}
+.sec.fold .dh:hover{color:var(--ink)}
+.sec.fold.dragging{opacity:.55;background:#fff;outline:2px dashed #cf4426;outline-offset:-4px}
 .sec:last-child{border-bottom:0}
 .sclist{display:grid;gap:4px;margin-bottom:8px}
 .scitem{display:flex;align-items:center;gap:8px;text-align:left;border:1px solid transparent;background:none;border-radius:8px;padding:8px 10px;cursor:pointer;width:100%}
@@ -617,8 +624,8 @@ const rowSpUser = {};
 let autoAlign = true;
 const STREET_SET = ['tree', 'planter', 'bench', 'lamp', 'sign'], KIT_SET = ['locker', 'canopy', 'glow'];
 const ROOF_DEF = { type: 'gable', pitch: 30, color: '#9a4f3c', dormer: 0, dside: 'a', rot: 0 };
-const ROOF_PRESET = { gable: { ...ROOF_DEF }, hip: { ...ROOF_DEF, type: 'hip' }, tin: { type: 'tin', cover: 0.7, anchor: 'start', dir: 'v0', low: 2.4, rise: 0.8, color: '#8fa6b0', rot: 0 }, half: { type: 'half', side: 'u1', ratio: 0.5, pitch: 22, eave: 2.4, mode: 'posts', color: '#9a4f3c', rail: true, rot: 0 } };
-const ROOF_NAMES = { flat: '平頂', gable: '雙斜屋頂', hip: '四坡屋頂', tin: '鐵皮加蓋', half: '半屋頂＋露台' };
+const ROOF_PRESET = { gable: { ...ROOF_DEF }, hip: { ...ROOF_DEF, type: 'hip' }, tin: { type: 'tin', cover: 0.7, anchor: 'start', dir: 'v0', low: 2.4, rise: 0.8, color: '#8fa6b0', rot: 0 }, half: { type: 'half', side: 'u1', ratio: 0.5, pitch: 22, eave: 2.4, mode: 'posts', color: '#9a4f3c', rail: true, rot: 0 }, rail: { type: 'rail', style: 'rail', color: '#3d4246' } };
+const ROOF_NAMES = { flat: '平頂', rail: '柵欄', gable: '雙斜屋頂', hip: '四坡屋頂', tin: '鐵皮加蓋', half: '半屋頂＋露台' };
 const TIN_SW = ['#8fa6b0', '#3f6e8c', '#6a8a5a', '#c9c4b8', '#b86b4b', '#4a4a4a'];
 const ROOF_SW = ['#9a4f3c', '#b86b4b', '#5b6f7c', '#3f6e8c', '#6a7d5a', '#4a4a4a', '#c9b79c', '#eeebe4'];
 const ZONES = {
@@ -870,6 +877,7 @@ function buildBuilding(b) {
   const roof = new THREE.Mesh(rg, stdMat(b.roofColor || DEFAULT_ROOF, { side: THREE.DoubleSide })); roof.castShadow = roof.receiveShadow = true; roof.userData = { type: 'building', id: b.id }; g.add(roof);
   if (b.roof && b.roof.type !== 'flat') g.add(buildRoof(b, h, col));
   facadeOn(g, b, ws, h, gh);
+  tankOn(g, b, h);
   const ep = []; pts.forEach((a, i) => { const c = pts[(i + 1) % n]; ep.push(a[0], h, a[1], c[0], h, c[1], a[0], 0, a[1], a[0], h, a[1]); });
   const eg = new THREE.BufferGeometry(); eg.setAttribute('position', new THREE.Float32BufferAttribute(ep, 3));
   const lines = new THREE.LineSegments(eg, edgeMat); lines.raycast = () => {}; g.add(lines);
@@ -877,7 +885,6 @@ function buildBuilding(b) {
 }
 
 /* ---------- 立面：樓層線、窗戶、陽台、鐵窗 ---------- */
-const FACADES = { none: '無', lines: '樓層線', windows: '窗戶', balcony: '窗＋陽台', grille: '窗＋鐵窗' };
 let grilleTex = null;
 function getGrille() {
   if (grilleTex) return grilleTex;
@@ -888,61 +895,150 @@ const bbCache = new Map();
 function fpBox(p) { let e = bbCache.get(p); if (!e) { e = { x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9 }; for (const [x, z] of p) { e.x0 = Math.min(e.x0, x); e.x1 = Math.max(e.x1, x); e.z0 = Math.min(e.z0, z); e.z1 = Math.max(e.z1, z); } bbCache.set(p, e); } return e; }
 function blockedAt(b, x, z) { for (const o of cur().buildings) { if (o === b) continue; const e = fpBox(o.footprint); if (x < e.x0 || x > e.x1 || z < e.z0 || z > e.z1) continue; if (pip(x, z, o.footprint)) return true; } return false; }
 function roadGap(x, z) { let best = Infinity; for (const r of cur().roads || []) { if (r.foot) continue; const pr = roadProject(r, x, z); if (pr) best = Math.min(best, pr.d - r.width / 2); } return best; }
+const WIN_TYPES = { none: '無', lines: '樓層線', window: '一般窗', bay: '凸窗', grille: '鐵窗', tall: '落地窗' };
+const PLANT_OPTS = { none: '無', sill: '窗台花箱', balcony: '陽台盆栽', both: '都要' };
+const FRAME_SW = [['#ece8e0', '白'], ['#3a3a3a', '黑'], ['#a9adb0', '鋁'], ['#7a5638', '木']];
+function normFacade(b) {
+  const f = b.facade || {}; if (f.win) return f;
+  return { none: { win: 'none' }, lines: { win: 'lines' }, windows: { win: 'window' }, balcony: { win: 'window', balcony: true }, grille: { win: 'grille' } }[f.type || 'none'] || { win: 'none' };
+}
+function facadeName(F) { const parts = [WIN_TYPES[F.win || 'none']]; if (F.balcony) parts.push('陽台'); if (F.plants && F.plants !== 'none') parts.push('植物'); if (F.ac) parts.push('冷氣'); if (F.awning) parts.push('雨遮'); if (F.stair) parts.push('外梯'); return parts.join('＋'); }
+function randFacade(b, seed) {
+  let x = seed >>> 0; for (const ch of b.id) x = Math.imul(x ^ ch.charCodeAt(0), 2654435761) >>> 0;
+  const rnd = () => { x = (x + 0x6D2B79F5) >>> 0; let t = Math.imul(x ^ (x >>> 15), 1 | x); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const pick = list => { let tot = list.reduce((a, [, w]) => a + w, 0), r0 = rnd() * tot; for (const [v, w] of list) { if ((r0 -= w) < 0) return v; } return list[0][0]; };
+  if (b.material === 'glass') return { win: 'lines' };
+  const lv = b.levels || 3;
+  const win = pick([['window', 30], ['grille', 25], ['bay', 20], ['tall', 8], ['lines', 7]]);
+  return { win, balcony: win !== 'bay' && rnd() < 0.35, plants: pick([['none', 45], ['sill', 25], ['balcony', 15], ['both', 15]]), ac: rnd() < 0.55, awning: win !== 'bay' && rnd() < 0.3, stair: lv >= 3 && lv <= 7 && rnd() < 0.12, stairStyle: rnd() < 0.7 ? 'nyc' : 'spiral', frame: pick([['#ece8e0', 45], ['#a9adb0', 30], ['#3a3a3a', 15], ['#7a5638', 10]]) };
+}
 function facadeOn(g, b, ws, h, gh) {
-  const f = b.facade?.type; if (!f || f === 'none') return;
+  const F = normFacade(b), win = F.win || 'none', plants = F.plants || 'none';
+  if (win === 'none' && !F.balcony && !F.stair && !F.ac && !F.awning && plants === 'none') return;
   const lv = Math.max(1, Math.round(b.levels || h / FLOOR)); if (lv < 2 || h < gh + 1.5) return;
   const fh = (h - gh) / (lv - 1), glassB = b.material === 'glass';
-  const G = { glass: [], frame: [], band: [], slab: [], para: [], rail: [], grille: [], gtop: [] };
+  const G = { glass: [], frame: [], band: [], slab: [], para: [], rail: [], grille: [], gtop: [], pot: [], leaf: [], ac: [], fan: [], awn: [], stair: [], grate: [] };
   const up = new THREE.Vector3(0, 1, 0);
-  const free = ws.map((w, i) => { const s = w.len / 2; return w.len >= 1.6 && !blockedAt(b, w.L[0] + (w.R[0] - w.L[0]) / 2 + w.n[0] * 0.6, w.L[1] + (w.R[1] - w.L[1]) / 2 + w.n[1] * 0.6); });
-  let front = new Set();
-  if (f === 'balcony' || f === 'grille') {
-    ws.forEach((w, i) => { if (!free[i] || w.len < 2.5) return; const mx = (w.L[0] + w.R[0]) / 2 + w.n[0] * 1.5, mz = (w.L[1] + w.R[1]) / 2 + w.n[1] * 1.5; if (roadGap(mx, mz) < 7) front.add(i); });
-    if (!front.size) { let bi = -1, bl = 0; ws.forEach((w, i) => { if (free[i] && w.len > bl) { bl = w.len; bi = i; } }); if (bi >= 0) front.add(bi); }
+  const outFree = (w, s0, o) => !blockedAt(b, w.L[0] + (w.R[0] - w.L[0]) * s0 / w.len + w.n[0] * o, w.L[1] + (w.R[1] - w.L[1]) * s0 / w.len + w.n[1] * o);
+  const free = ws.map(w => w.len >= 1.6 && outFree(w, w.len / 2, 0.6));
+  const front = new Set();
+  ws.forEach((w, i) => { if (!free[i] || w.len < 2.5) return; const mx = (w.L[0] + w.R[0]) / 2 + w.n[0] * 1.5, mz = (w.L[1] + w.R[1]) / 2 + w.n[1] * 1.5; if (roadGap(mx, mz) < 7) front.add(i); });
+  if (!front.size) { let bi = -1, bl = 0; ws.forEach((w, i) => { if (free[i] && w.len > bl) { bl = w.len; bi = i; } }); if (bi >= 0) front.add(bi); }
+  let stairW = -1;
+  const sty = F.stairStyle === 'spiral' ? 'spiral' : 'nyc';
+  if (F.stair) {
+    const need = sty === 'spiral' ? 2.6 : 3.6, ok = i => free[i] && ws[i].len >= need && outFree(ws[i], 0.8, 1.4) && outFree(ws[i], ws[i].len - 0.8, 1.4);
+    let bl = 0; const tryW = cond => ws.forEach((w, i) => { if (stairW < 0 || cond) { if (ok(i) && cond(i) && w.len > bl) { bl = w.len; stairW = i; } } });
+    if (!F.balcony && sty === 'nyc') tryW(i => front.has(i));
+    if (stairW < 0) { bl = 0; tryW(i => !front.has(i)); }
+    if (stairW < 0) { bl = 0; tryW(() => true); }
   }
+  const ys = k => k === 0 ? 0 : gh + (k - 1) * fh;
   ws.forEach((w, i) => {
     if (!free[i]) return;
     const [lx, lz] = w.L, ux = (w.R[0] - lx) / w.len, uz = (w.R[1] - lz) / w.len, [nx, nz] = w.n;
-    const nv = new THREE.Vector3(nx, 0, nz), xa = new THREE.Vector3().crossVectors(up, nv).normalize();
-    const put = (arr, geo, s, y, o, dx = 0) => { geo.translate(dx, 0, 0); geo.applyMatrix4(new THREE.Matrix4().makeBasis(xa, up, nv).setPosition(lx + ux * s + nx * o, y, lz + uz * s + nz * o)); arr.push(geo); };
-    const box = (arr, a, b0, c, s, y, o, dx = 0) => put(arr, new THREE.BoxGeometry(a, b0, c), s, y, o, dx);
-    const plane = (arr, a, b0, s, y, o, dx, side) => { const geo = new THREE.PlaneGeometry(a, b0); const uv = geo.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * a / 0.13, uv.getY(k) * b0 / 0.5); if (side) geo.rotateY(Math.PI / 2); put(arr, geo, s, y, o, dx); };
-    for (let k = 1; k < lv; k++) box(G.band, w.len + 0.04, 0.14, 0.08, w.len / 2, gh + (k - 1) * fh, 0.03);
-    const photoAll = (b.photos || []).some(p => p.wall === i && p.visible !== false && p.mode !== 'ground');
-    if (f === 'lines' || glassB || photoAll || w.len < 2.2) return;
-    const nW = Math.max(1, Math.floor((w.len - 0.8) / 3)), sp = w.len / nW, ww = Math.min(1.5, sp - 0.7), wh = Math.min(1.45, fh - 1.0);
-    if (ww < 0.5 || wh < 0.5) return;
-    const xs = []; for (let j = 0; j < nW; j++) { const s0 = sp * (j + 0.5); if (!blockedAt(b, lx + ux * s0 + nx * 0.6, lz + uz * s0 + nz * 0.6)) xs.push(s0); }
+    const nv = new THREE.Vector3(nx, 0, nz), xa = new THREE.Vector3().crossVectors(up, nv).normalize(), basis = new THREE.Matrix4().makeBasis(xa, up, nv);
+    const put = (arr, geo, s0, y, o, dx = 0) => { geo.translate(dx, 0, 0); geo.applyMatrix4(basis.clone().setPosition(lx + ux * s0 + nx * o, y, lz + uz * s0 + nz * o)); arr.push(geo); };
+    const box = (arr, a, b0, c, s0, y, o, dx = 0, rx = 0, rz = 0) => { const geo = new THREE.BoxGeometry(a, b0, c); if (rx) geo.rotateX(rx); if (rz) geo.rotateZ(rz); put(arr, geo, s0, y, o, dx); };
+    const plane = (arr, a, b0, s0, y, o, dx, side) => { const geo = new THREE.PlaneGeometry(a, b0); const uv = geo.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * a / 0.13, uv.getY(k) * b0 / 0.5); if (side) geo.rotateY(Math.PI / 2); put(arr, geo, s0, y, o, dx); };
+    const leaf = (s0, y, o, r0, dx = 0) => put(G.leaf, new THREE.IcosahedronGeometry(r0, 0), s0, y, o, dx);
     const isFront = front.has(i);
-    for (let k = 1; k < lv; k++) {
-      const y0 = gh + (k - 1) * fh, cy = y0 + Math.min(0.95, fh * 0.3) + wh / 2;
-      for (const s0 of xs) {
-        box(G.frame, ww + 0.16, wh + 0.16, 0.05, s0, cy, 0.02);
-        box(G.glass, ww, wh, 0.04, s0, cy, 0.035);
-        if (f === 'grille' && isFront) {
-          const gw = ww + 0.3, gH = wh + 0.3, d = 0.4;
-          plane(G.grille, gw, gH, s0, cy, d, 0, false);
-          plane(G.grille, d, gH, s0, cy, d / 2, -gw / 2, true); plane(G.grille, d, gH, s0, cy, d / 2, gw / 2, true);
-          box(G.gtop, gw + 0.1, 0.05, d + 0.08, s0, cy + gH / 2 + 0.03, d / 2);
+    if (i === stairW) {
+      const mt = G.stair, thin = (a, b0, c, s0, y, o, dx = 0, rx = 0, rz = 0) => box(mt, a, b0, c, s0, y, o, dx, rx, rz);
+      if (sty === 'nyc') {
+        // 紐約防火梯：每層一個鐵格平台＋欄杆，平台之間斜梯，最下面一座吊梯
+        const W = Math.min(w.len - 0.4, 4.4), mid = w.len / 2, D = 1.15, s0 = mid - W / 2, s1 = mid + W / 2;
+        for (let k = 1; k < lv; k++) {
+          const y = gh + (k - 1) * fh;
+          thin(W, 0.05, D, mid, y, D / 2);
+          box(G.grate, W - 0.04, 0.01, D - 0.04, mid, y + 0.03, D / 2);
+          plane(G.grille, W, 0.95, mid, y + 0.5, D, 0, false); plane(G.grille, D, 0.95, mid, y + 0.5, D / 2, -W / 2, true); plane(G.grille, D, 0.95, mid, y + 0.5, D / 2, W / 2, true);
+          thin(W + 0.04, 0.05, 0.05, mid, y + 1.0, D); thin(0.05, 0.05, D, mid, y + 1.0, D / 2, -W / 2); thin(0.05, 0.05, D, mid, y + 1.0, D / 2, W / 2);
+          for (const dx of [-W / 2, W / 2]) { thin(0.05, 1.0, 0.05, mid, y + 0.5, D, dx); box(G.stair, 0.04, 0.04, D, mid, y - 0.12, D / 2, dx * 0.98, 0, -0.6); }
+          if (k < lv - 1) {
+            const y1 = gh + k * fh, dir = k % 2 ? 1 : -1, run = W - 0.7, ang = Math.atan2(fh, run) * dir, hyp = Math.hypot(run, fh), so = 0.55, sc = mid;
+            for (const oo of [0.3, 0.82]) thin(hyp, 0.12, 0.03, sc, (y + y1) / 2, oo, 0, 0, ang);
+            const n = Math.round(fh / 0.21); for (let j = 1; j < n; j++) thin(0.2, 0.03, 0.5, sc - dir * run / 2 + dir * run * j / n, y + fh * j / n, so);
+            thin(hyp, 0.035, 0.035, sc, (y + y1) / 2 + 0.85, 0.82, 0, 0, ang);
+          }
         }
+        const y1 = gh, Lh = Math.min(2.2, gh - 0.6);
+        if (Lh > 0.8) { const sx = s1 - 0.45 - mid; for (const dx of [-0.22, 0.22]) thin(0.04, Lh, 0.04, mid, y1 - Lh / 2, D - 0.1, sx + dx); for (let j = 0; j < Lh / 0.3; j++) thin(0.44, 0.03, 0.03, mid, y1 - 0.15 - j * 0.3, D - 0.1, sx); }
+      } else {
+        // 旋轉鐵梯：中柱＋扇形踏板，每層接一個小平台到牆
+        const cs = w.len - 1.3, R0 = 1.05, o = R0 + 0.15, top = gh + (lv - 2) * fh, n = Math.max(8, Math.round(top / 0.2)), dA = Math.PI / 8;
+        thin(0.12, top + 1.1, 0.12, cs, (top + 1.1) / 2, o);
+        for (let j = 1; j <= n; j++) {
+          const yy = top * j / n, a0 = j * dA, geo = new THREE.BoxGeometry(R0, 0.04, 0.34); geo.translate(R0 / 2, 0, 0); geo.rotateY(a0); put(mt, geo, cs, yy, o);
+          const ex = Math.cos(a0) * R0, ez = -Math.sin(a0) * R0, post = new THREE.BoxGeometry(0.03, 0.9, 0.03); post.translate(ex, 0.45, ez); put(mt, post, cs, yy, o);
+          const a1 = a0 + dA, nx1 = Math.cos(a1) * R0, nz1 = -Math.sin(a1) * R0, segL = Math.hypot(nx1 - ex, nz1 - ez, top / n), hr = new THREE.BoxGeometry(segL, 0.035, 0.035);
+          hr.rotateZ(Math.atan2(top / n, Math.hypot(nx1 - ex, nz1 - ez))); hr.rotateY(-Math.atan2(nz1 - ez, nx1 - ex)); hr.translate((ex + nx1) / 2, 0.9 + top / n / 2, (ez + nz1) / 2); put(mt, hr, cs, yy, o);
+        }
+        for (let k = 1; k < lv; k++) { const y = gh + (k - 1) * fh; thin(1.0, 0.05, o, cs - 0.7, y, o / 2); plane(G.grille, o, 0.95, cs - 0.7, y + 0.5, o / 2, -0.5, true); thin(0.04, 0.04, o, cs - 0.7, y + 1.0, o / 2, -0.5); }
       }
-      if (f === 'balcony' && isFront && w.len >= 3) {
+    }
+    const bands = win === 'lines' || win === 'window' || win === 'grille';
+    if (bands) for (let k = 1; k < lv; k++) box(G.band, w.len + 0.04, 0.14, 0.08, w.len / 2, gh + (k - 1) * fh, 0.03);
+    const photoAll = (b.photos || []).some(p => p.wall === i && p.visible !== false && p.mode !== 'ground');
+    if (glassB || photoAll || w.len < 2.2) return;
+    const nW = Math.max(1, Math.floor((w.len - 0.8) / 3)), sp = w.len / nW;
+    const xs = []; for (let j = 0; j < nW; j++) { const s0 = sp * (j + 0.5); if (outFree(w, s0, 0.6)) xs.push(s0); }
+    const kindOf = () => (win === 'bay' || win === 'grille' || win === 'tall') && !isFront ? 'window' : win;
+    for (let k = 1; k < lv; k++) {
+      const y0 = gh + (k - 1) * fh;
+      xs.forEach((s0, j) => {
+        const kind = kindOf(); if (kind === 'none' || kind === 'lines') return;
+        let ww = Math.min(1.5, sp - 0.7), wh = Math.min(1.45, fh - 1.0), cy = y0 + Math.min(0.95, fh * 0.3) + wh / 2;
+        if (kind === 'tall') { ww = Math.min(2.2, sp - 0.5); wh = fh - 0.55; cy = y0 + 0.15 + wh / 2; }
+        if (ww < 0.5 || wh < 0.5) return;
+        const bot = cy - wh / 2, top = cy + wh / 2;
+        if (kind === 'bay') {
+          box(G.para, ww + 0.36, 0.1, 0.55, s0, top + 0.1, 0.27); box(G.para, ww + 0.36, 0.12, 0.55, s0, bot - 0.1, 0.27);
+          box(G.para, 0.08, wh + 0.1, 0.5, s0, cy, 0.25, -(ww / 2 + 0.14)); box(G.para, 0.08, wh + 0.1, 0.5, s0, cy, 0.25, ww / 2 + 0.14);
+          box(G.frame, ww + 0.06, wh + 0.06, 0.04, s0, cy, 0.46); box(G.glass, ww - 0.04, wh - 0.04, 0.04, s0, cy, 0.48);
+          box(G.frame, 0.05, wh, 0.05, s0, cy, 0.5);
+        } else {
+          box(G.frame, ww + 0.16, wh + 0.16, 0.05, s0, cy, 0.02); box(G.glass, ww, wh, 0.04, s0, cy, 0.035);
+          if (kind === 'tall') { box(G.rail, ww + 0.1, 0.05, 0.06, s0, y0 + 1.0, 0.14); box(G.rail, 0.04, 0.85, 0.04, s0, y0 + 0.57, 0.14, -ww / 2); box(G.rail, 0.04, 0.85, 0.04, s0, y0 + 0.57, 0.14, ww / 2); }
+          if (kind === 'grille') {
+            const gw = ww + 0.3, gH = wh + 0.3, d = 0.4;
+            plane(G.grille, gw, gH, s0, cy, d, 0, false); plane(G.grille, d, gH, s0, cy, d / 2, -gw / 2, true); plane(G.grille, d, gH, s0, cy, d / 2, gw / 2, true);
+            box(G.gtop, gw + 0.1, 0.05, d + 0.08, s0, cy + gH / 2 + 0.03, d / 2);
+          }
+        }
+        if ((plants === 'sill' || plants === 'both') && kind !== 'tall') {
+          const o = kind === 'bay' ? 0.66 : 0.2, yt = kind === 'bay' ? bot - 0.16 : bot - 0.04;
+          box(G.pot, ww * 0.9, 0.24, 0.3, s0, yt - 0.12, o);
+          const nL = Math.max(2, Math.round(ww / 0.35)); for (let q = 0; q < nL; q++) leaf(s0, yt + 0.06 + (q % 2) * 0.05, o + (q % 2 ? 0.05 : -0.03), 0.15 + (q % 3) * 0.03, -ww * 0.4 + (q + 0.5) * ww * 0.8 / nL);
+        }
+        if (F.awning && kind !== 'bay') box(G.awn, ww + 0.45, 0.04, 0.7, s0, top + 0.28, 0.33, 0, 0.27);
+        if (F.ac && (j + k) % 2 === 0 && s0 + ww / 2 + 1.05 < w.len && outFree(w, s0 + ww / 2 + 0.6, 0.6)) {
+          const ya = kind === 'tall' ? y0 + 0.45 : bot + 0.25;
+          box(G.ac, 0.8, 0.55, 0.3, s0, ya, 0.17, ww / 2 + 0.6); box(G.fan, 0.36, 0.36, 0.02, s0, ya, 0.33, ww / 2 + 0.48);
+          box(G.rail, 0.7, 0.04, 0.34, s0, ya - 0.3, 0.17, ww / 2 + 0.6);
+        }
+      });
+      if (F.balcony && isFront && w.len >= 3) {
         const span = w.len - 0.6, mid = w.len / 2;
         box(G.slab, span, 0.14, 1.0, mid, y0 + 0.07, 0.5);
         box(G.para, span, 0.95, 0.08, mid, y0 + 0.6, 0.96);
         box(G.para, 0.08, 0.95, 0.9, mid, y0 + 0.6, 0.5, -span / 2 + 0.04); box(G.para, 0.08, 0.95, 0.9, mid, y0 + 0.6, 0.5, span / 2 - 0.04);
         box(G.rail, span, 0.05, 0.1, mid, y0 + 1.12, 0.96);
+        if (plants === 'balcony' || plants === 'both') {
+          const nP = Math.max(2, Math.floor(span / 0.9));
+          for (let q = 0; q < nP; q++) { const dx = -span / 2 + 0.4 + q * (span - 0.8) / Math.max(1, nP - 1); const pot = new THREE.CylinderGeometry(0.15, 0.12, 0.3, 10); put(G.pot, pot, mid, y0 + 0.29, 0.72, dx); leaf(mid, y0 + 0.95 + (q % 3) * 0.12, 0.72, 0.26 + (q % 2) * 0.08, dx); }
+        }
       }
     }
   });
   const wc = new THREE.Color(b.color || DEFAULT_WALL), dk = m => '#' + wc.clone().multiplyScalar(m).getHexString();
-  const M = { glass: stdMat('#3f5361', { roughness: 0.25, metalness: 0.3 }), frame: stdMat('#ece8e0'), band: stdMat(dk(0.84)), slab: stdMat('#d6d1c7'), para: stdMat(dk(0.93)), rail: stdMat('#4a4d50'), gtop: stdMat('#8c9398'),
-    grille: stdMat('#4b5156', { map: getGrille(), alphaTest: 0.5, side: THREE.DoubleSide }) };
+  const M = { glass: stdMat('#3f5361', { roughness: 0.25, metalness: 0.3 }), frame: stdMat(F.frame || '#ece8e0'), band: stdMat(dk(0.84)), slab: stdMat('#d6d1c7'), para: stdMat(dk(0.93)), rail: stdMat('#4a4d50'), gtop: stdMat('#8c9398'),
+    grille: stdMat('#4b5156', { map: getGrille(), alphaTest: 0.5, side: THREE.DoubleSide }), pot: stdMat('#9a5b3f'), leaf: stdMat('#5f8a45', { flatShading: true }), ac: stdMat('#e9e9e6'), fan: stdMat('#55595c'), awn: stdMat('#8fa9a3', { roughness: 0.5 }), stair: stdMat('#2e3134', { roughness: 0.6, metalness: 0.3 }), grate: stdMat('#3a3d40', { map: getGrille(), alphaTest: 0.5, side: THREE.DoubleSide }) };
   for (const [k, arr] of Object.entries(G)) {
     if (!arr.length) continue;
     const m = new THREE.Mesh(mergeGeometries(arr), M[k]); arr.forEach(x => x.dispose());
-    m.castShadow = k === 'slab' || k === 'para' || k === 'gtop'; m.receiveShadow = true;
-    if (k === 'slab' || k === 'para' || k === 'rail') m.userData = { type: 'building', id: b.id }; else m.raycast = () => {};
+    m.castShadow = ['slab', 'para', 'gtop', 'stair', 'ac', 'awn', 'leaf', 'grille'].includes(k); m.receiveShadow = true;
+    if (['slab', 'para', 'rail', 'stair'].includes(k)) m.userData = { type: 'building', id: b.id }; else m.raycast = () => {};
     g.add(m);
   }
 }
@@ -1021,6 +1117,7 @@ function roofRise(b) {
   const r = b.roof; if (!r || r.type === 'flat') return 0;
   const rs = roofRects(b);
   if (r.type === 'tin') return (r.low ?? 2.4) + (r.rise ?? 0.8);
+  if (r.type === 'rail') return r.style === 'parapet' ? 1.0 : 1.1;
   if (r.type === 'half') { const R = orient(halfRect(orient(rs[0], 0), r).R, r.rot); return (r.eave ?? 2.4) + R.W / 2 * tanP(r); }
   let m = 0; rs.forEach((R0, i) => { if (partOn(b, i)) m = Math.max(m, orient(R0, r.rot).W / 2 * tanP(r)); }); return m;
 }
@@ -1127,8 +1224,50 @@ function halfRoof(g, b, R0, h, r, wallCol) {
   }
   if (r.rail !== false) railOnRect(g, b, T, h);
 }
+
+/* 頂樓只有柵欄（或矮牆）：沿著整個外框 */
+function railOnPoly(g, b, h, r, wallCol) {
+  const ws = wallsOf(b), parapet = r.style === 'parapet', A = [], Bv = [], up = new THREE.Vector3(0, 1, 0);
+  for (const w of ws) {
+    if (w.len < 0.3) continue;
+    const [nx, nz] = w.n, ins = parapet ? 0.09 : 0.12, ux = (w.R[0] - w.L[0]) / w.len, uz = (w.R[1] - w.L[1]) / w.len, mx = (w.L[0] + w.R[0]) / 2 - nx * ins, mz = (w.L[1] + w.R[1]) / 2 - nz * ins, ang = -Math.atan2(uz, ux);
+    const bx = (arr, a, b0, c, x, y, z) => { const geo = new THREE.BoxGeometry(a, b0, c); geo.rotateY(ang); geo.translate(x, y, z); arr.push(geo); };
+    if (parapet) { bx(A, w.len + 0.06, 1.0, 0.18, mx, h + 0.5, mz); bx(Bv, w.len + 0.1, 0.06, 0.26, mx, h + 1.03, mz); continue; }
+    const n = Math.max(1, Math.round(w.len / 1.2));
+    for (let i = 0; i <= n; i++) { const t = i / n; bx(A, 0.05, 1.1, 0.05, w.L[0] + (w.R[0] - w.L[0]) * t - nx * ins, h + 0.55, w.L[1] + (w.R[1] - w.L[1]) * t - nz * ins); }
+    bx(A, w.len, 0.06, 0.05, mx, h + 1.1, mz); bx(A, w.len, 0.035, 0.05, mx, h + 0.55, mz);
+    for (let k = 1; k < 4; k++) bx(A, w.len, 0.02, 0.02, mx, h + 0.55 + k * 0.13, mz);
+  }
+  const tag = (arr, mat) => { if (!arr.length) return; const m = new THREE.Mesh(mergeGeometries(arr), mat); arr.forEach(x => x.dispose()); m.castShadow = true; m.receiveShadow = true; m.userData = { type: 'building', id: b.id, part: 'roof' }; g.add(m); };
+  if (parapet) { tag(A, wallMat(wallCol, b.material === 'glass' ? 'paint' : b.material, b.texScale || 1)); tag(Bv, stdMat('#d6d1c7')); }
+  else tag(A, stdMat(r.color || '#3d4246'));
+}
+/* 水塔：不鏽鋼或藍色塑膠，架在頂樓角落 */
+function tankOn(g, b, h) {
+  const T = b.tank; if (!T || !T.n) return;
+  const r = b.roof || { type: 'flat' }, o = obb(b.footprint);
+  if (o.L < 3 || o.W < 2.5) return;
+  let y = h;
+  if (r.type === 'tin') y = h + (r.low ?? 2.4) + (r.rise ?? 0.8) * 0.5;
+  else if (r.type === 'gable' || r.type === 'hip') y = h + roofRise(b) - 0.2;
+  const steel = T.style !== 'blue', legH = r.type === 'gable' || r.type === 'hip' ? 0.3 : 1.2, rad = 0.55, th = 1.3;
+  const P = (u, v) => [o.cx + o.ux * u + o.vx * v, o.cz + o.uz * u + o.vz * v];
+  const parts = { leg: [], body: [], cap: [] };
+  for (let i = 0; i < T.n; i++) {
+    const u = o.L / 2 - 1.0 - i * 1.35, v = -o.W / 2 + 1.0; if (u < -o.L / 2 + 0.8) break;
+    const [x, z] = P(u, v);
+    for (const [a, c] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) { const geo = new THREE.BoxGeometry(0.07, legH, 0.07); geo.translate(x + a, y + legH / 2, z + c); parts.leg.push(geo); }
+    const pl = new THREE.BoxGeometry(1.2, 0.07, 1.2); pl.translate(x, y + legH, z); parts.leg.push(pl);
+    const cy = new THREE.CylinderGeometry(rad, rad, th, 20); cy.translate(x, y + legH + th / 2 + 0.03, z); parts.body.push(cy);
+    if (steel) { for (const k of [0.3, 0.65, 1.0]) { const rb = new THREE.CylinderGeometry(rad + 0.02, rad + 0.02, 0.04, 20); rb.translate(x, y + legH + th * k, z); parts.cap.push(rb); } const lid = new THREE.CylinderGeometry(0.2, rad, 0.18, 20); lid.translate(x, y + legH + th + 0.12, z); parts.cap.push(lid); }
+    else { const dome = new THREE.CylinderGeometry(0.22, rad, 0.3, 20); dome.translate(x, y + legH + th + 0.18, z); parts.cap.push(dome); }
+  }
+  const M = { leg: stdMat('#5c6166'), body: steel ? stdMat('#d5d9dc', { roughness: 0.35, metalness: 0.6 }) : stdMat('#2f6fb3', { roughness: 0.55 }), cap: steel ? stdMat('#b9bfc3', { roughness: 0.35, metalness: 0.6 }) : stdMat('#2a62a0', { roughness: 0.55 }) };
+  for (const [k, arr] of Object.entries(parts)) { if (!arr.length) continue; const m = new THREE.Mesh(mergeGeometries(arr), M[k]); arr.forEach(x => x.dispose()); m.castShadow = m.receiveShadow = true; m.userData = { type: 'building', id: b.id, part: 'roof' }; g.add(m); }
+}
 function buildRoof(b, h, wallCol) {
   const r = b.roof, g = new THREE.Group(), rs = roofRects(b);
+  if (r.type === 'rail') { railOnPoly(g, b, h, r, wallCol); return g; }
   if (r.type === 'tin') { tinOnRect(g, b, orient(rs[0], r.rot), h, r); return g; }
   if (r.type === 'half') { halfRoof(g, b, orient(rs[0], 0), h, r, wallCol); return g; }
   let main = null;
@@ -2151,12 +2290,43 @@ function applySync(ids) {
 const ML = { full: '整面牆', ground: '一樓店面', custom: '自訂範圍' };
 function renderRight() {
   const R = $('#right'); if (!P) { R.innerHTML = ''; return; }
-  if (!sel) { R.innerHTML = welcomeHTML(); return; }
+  if (!sel) { R.innerHTML = welcomeHTML(); enhanceSections(R); return; }
   if (sel.type === 'building') { R.innerHTML = buildingHTML(); if (sel.wall != null) setupWallEditor(); }
   else if (sel.type === 'prop') R.innerHTML = propHTML();
   else if (sel.type === 'zone') R.innerHTML = zoneHTML();
   else if (sel.type === 'road') R.innerHTML = roadHTML();
   else if (sel.type === 'insp') R.innerHTML = inspHTML();
+  enhanceSections(R);
+}
+
+/* 右欄每一區可以收合，也能拖曳左側把手調整順序（記在這台電腦） */
+const secKey = h => h.textContent.replace(/（.*?）/g, '').trim();
+const lsGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+function enhanceSections(R) {
+  const secs = [...R.children].filter(el => el.matches('section.sec') && el.firstElementChild?.tagName === 'H3');
+  if (!secs.length) return;
+  const order = lsGet('sr_secOrder', []), closed = new Set(lsGet('sr_secClosed', []));
+  const anchor = secs[secs.length - 1].nextSibling;
+  secs.map((el, i) => [el, order.indexOf(secKey(el.firstElementChild)), i]).sort((a, b) => (a[1] < 0 ? 1000 + a[2] : a[1]) - (b[1] < 0 ? 1000 + b[2] : b[1])).forEach(([el]) => R.insertBefore(el, anchor));
+  for (const el of secs) {
+    const h = el.firstElementChild, k = secKey(h); el.dataset.sk = k; el.classList.add('fold'); el.classList.toggle('closed', closed.has(k));
+    h.insertAdjacentHTML('afterbegin', '<span class="dh" title="拖曳調整順序" aria-label="拖曳調整順序">⋮⋮</span>');
+    h.insertAdjacentHTML('beforeend', '<span class="chev" aria-hidden="true">▾</span>');
+    h.setAttribute('role', 'button'); h.tabIndex = 0; h.setAttribute('aria-expanded', String(!closed.has(k)));
+    const toggle = () => { const c = !el.classList.contains('closed'); el.classList.toggle('closed', c); h.setAttribute('aria-expanded', String(!c)); const set = new Set(lsGet('sr_secClosed', [])); c ? set.add(k) : set.delete(k); lsSet('sr_secClosed', [...set]); };
+    h.addEventListener('click', e => { if (e.target.closest('.dh')) return; toggle(); });
+    h.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+    h.querySelector('.dh').addEventListener('pointerdown', e => {
+      e.preventDefault(); el.classList.add('dragging'); document.body.style.cursor = 'grabbing';
+      const move = ev => {
+        const over = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('section.fold'); if (!over || over === el || over.parentElement !== R) return;
+        const r = over.getBoundingClientRect(); R.insertBefore(el, ev.clientY < r.top + r.height / 2 ? over : over.nextSibling);
+      };
+      const upF = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', upF); removeEventListener('pointercancel', upF); document.body.style.cursor = ''; el.classList.remove('dragging'); const cur0 = [...R.querySelectorAll(':scope > section.fold')].map(x => x.dataset.sk), old = lsGet('sr_secOrder', []).filter(x => !cur0.includes(x)); lsSet('sr_secOrder', [...cur0, ...old]); };
+      addEventListener('pointermove', move); addEventListener('pointerup', upF); addEventListener('pointercancel', upF);
+    });
+  }
 }
 function welcomeHTML() {
   return `<div class="ph"><div class="kicker">${esc(P.name)}</div><h2>從這裡開始</h2></div><section class="sec"><ol class="steps">
@@ -2201,10 +2371,29 @@ function roofHTML(b) {
     <div class="row"><button class="btn" data-act="roofRot">屋脊轉 90°</button><label class="chk tiny"><input type="checkbox" data-rk="rail" ${r.rail !== false ? 'checked' : ''}> 露台加欄杆</label></div>
     <div class="tiny">屋頂顏色</div>${colors(ROOF_SW)}`;
   }
+  if (t === 'rail') h += `<p class="tip">平頂沿著外框加一圈欄杆或矮牆，適合頂樓花園、曬衣場。</p><div class="tiny">樣式</div>${seg('style', [['rail', '鐵欄杆'], ['parapet', '矮牆（女兒牆）']])}${r.style !== 'parapet' ? '<div class="tiny">欄杆顏色</div>' + colors(['#3d4246', '#eeebe4', '#5b6f7c', '#6a7d5a', '#8a5a3c']) : ''}`;
+  const tk = b.tank || { n: 0, style: 'steel' };
+  h += `<div class="tiny">水塔</div><div class="seg">${[0, 1, 2].map(n => `<button data-act="tank" data-k="n" data-v="${n}" class="${(tk.n | 0) === n ? 'on' : ''}">${n ? n + ' 個' : '不要'}</button>`).join('')}</div>
+  ${tk.n ? `<div class="seg"><button data-act="tank" data-k="style" data-v="steel" class="${tk.style !== 'blue' ? 'on' : ''}">不鏽鋼</button><button data-act="tank" data-k="style" data-v="blue" class="${tk.style === 'blue' ? 'on' : ''}">藍色塑膠</button></div>` : ''}`;
   if (t !== 'flat') h += `<button class="btn" data-act="roofBrush">把這個屋頂套用到其他樓…</button>`;
   else h += `<div class="row"><span class="tiny">平頂顏色</span><input type="color" data-bk="roofColor" value="${b.roofColor || DEFAULT_ROOF}"></div>`;
   h += `<p class="tip" style="margin:0">換屋頂不會動到外牆顏色和店面照片。</p>`;
   return `<div style="display:grid;gap:8px">${h}</div>`;
+}
+
+function facadeHTML(b) {
+  const F = normFacade(b), seg = (k, opts, cur0) => `<div class="seg" style="flex-wrap:wrap">${Object.entries(opts).map(([v, n]) => `<button data-act="fset" data-k="${k}" data-v="${v}" class="${String(cur0) === v ? 'on' : ''}">${n}</button>`).join('')}</div>`;
+  const chk = (k, n) => `<label class="chk tiny"><input type="checkbox" data-act="fchk" data-k="${k}" ${F[k] ? 'checked' : ''}> ${n}</label>`;
+  return `<div style="display:grid;gap:8px">
+    <div class="tiny">窗型</div>${seg('win', WIN_TYPES, F.win || 'none')}
+    <div class="tiny">陽台</div>${seg('balcony', { false: '無', true: '臨路每層陽台' }, !!F.balcony)}
+    <div class="tiny">植物</div>${seg('plants', PLANT_OPTS, F.plants || 'none')}
+    <div class="tiny">其他</div><div class="row wrap">${chk('ac', '冷氣室外機')}${chk('awning', '雨遮')}${chk('stair', '外掛樓梯')}</div>
+    ${F.stair ? `<div class="tiny">樓梯樣式</div>${seg('stairStyle', { nyc: '紐約防火梯', spiral: '旋轉鐵梯' }, F.stairStyle === 'spiral' ? 'spiral' : 'nyc')}` : ''}
+    <div class="tiny">窗框顏色</div><div class="sw">${FRAME_SW.map(([c, n]) => `<button data-act="fset" data-k="frame" data-v="${c}" class="${(F.frame || '#ece8e0') === c ? 'on' : ''}" style="background:${c}" title="${n}" aria-label="${n}"></button>`).join('')}</div>
+    <p class="tip" style="margin:0">一樓留給店面，二樓以上每層一排窗。凸窗、鐵窗、落地窗和陽台加在面向道路的那面，其他面用一般窗；貼著隔壁的牆不開窗。外掛樓梯會找一面旁邊沒有房子的牆（防火梯約 3.6 公尺、旋轉梯約 2.6 公尺以上），沒有陽台時防火梯會優先放在臨路面。</p>
+    <div class="row wrap"><button class="btn" data-act="facadeAll">整個方案都套用這組</button><button class="btn" data-act="facadeRand">整個方案隨機搭配（每棟不同）</button></div>
+  </div>`;
 }
 let styleScope = 'bldg', stylePart = 'all';
 function styleTarget(b) { const wall = styleScope === 'wall' && sel?.wall != null; return wallStyle(b, wall ? sel.wall : -1, stylePart === 'ground' ? 'ground' : 'upper'); }
@@ -2253,11 +2442,7 @@ function buildingHTML() {
   <section class="sec"><h3>這面牆的照片</h3>${wall}</section>
   <section class="sec"><h3>屋頂${S.isBase ? '' : '（只影響這個方案）'}</h3>${roofHTML(b)}</section>
   <section class="sec"><h3>外牆${S.isBase ? '' : '（只影響這個方案）'}</h3>${wallStyleHTML(b)}</section>
-  <section class="sec"><h3>窗戶與陽台${S.isBase ? '' : '（只影響這個方案）'}</h3>
-    <div class="seg" style="flex-wrap:wrap">${Object.entries(FACADES).map(([k, t]) => `<button data-act="facade" data-k="${k}" class="${(b.facade?.type || 'none') === k ? 'on' : ''}">${t}</button>`).join('')}</div>
-    <p class="tip" style="margin-top:8px">一樓留給店面，二樓以上每層一排窗，一眼就數得出幾樓。樓層數不對時，拖曳屋頂上的黑色菱形調整。陽台和鐵窗只加在面向道路的那面；貼著隔壁的牆不會開窗。</p>
-    <button class="btn" data-act="facadeAll">整個方案都套用「${FACADES[b.facade?.type || 'none']}」</button>
-  </section>
+  <section class="sec"><h3>窗戶與陽台${S.isBase ? '' : '（只影響這個方案）'}</h3>${facadeHTML(b)}</section>
   <section class="sec"><h3>尺寸與位置</h3>
     <label class="f" style="margin-bottom:8px">名稱<input type="text" data-bk="name" value="${esc(b.name || '')}" placeholder="例如：轉角早餐店"></label>
     <div class="grid2"><label class="f">樓層<input type="number" min="1" max="120" step="1" data-bk="levels" value="${b.levels || Math.max(1, Math.round(b.height / FLOOR))}"></label><label class="f">牆高（公尺）<input type="number" min="1" max="500" step="0.1" data-bk="height" value="${fmt(b.height)}" id="hInput"></label></div>
@@ -2334,7 +2519,7 @@ function inspHTML() {
 }
 
 /* 右側事件 */
-$('#right').addEventListener('click', e => { const t = e.target.closest('[data-act]'); if (t && !peekBase) { if (t.tagName === 'INPUT' && t.type === 'checkbox' && t.dataset.act !== 'rpart') return; rightAct(t.dataset.act, t); } });
+$('#right').addEventListener('click', e => { const t = e.target.closest('[data-act]'); if (t && !peekBase) { if (t.tagName === 'INPUT' && t.type === 'checkbox' && t.dataset.act !== 'rpart' && t.dataset.act !== 'fchk') return; rightAct(t.dataset.act, t); } });
 $('#right').addEventListener('input', e => liveInput(e.target));
 $('#right').addEventListener('change', e => {
   const el = e.target, d = el.dataset; if (d.ui) return;
@@ -2416,6 +2601,7 @@ async function rightAct(a, t) {
   else if (a === 'resetLook') { commit(); b.color = null; b.groundColor = null; b.material = 'paint'; delete b.ground; delete b.texScale; delete b.wallStyles; reB(); }
   else if (a === 'roofType') { commit(); const k = t.dataset.k, old = b.roof || { type: 'flat' }; b.roofMem = { ...(b.roofMem || {}), [old.type]: { ...old } }; b.roof = k === 'flat' ? { type: 'flat' } : { ...ROOF_PRESET[k], ...(b.roofMem[k] || {}), type: k }; reB(); }
   else if (a === 'rset') { commit(); const v = t.dataset.v; b.roof[t.dataset.k] = v; reB(); }
+  else if (a === 'tank') { commit(); b.tank = { n: 0, style: 'steel', ...(b.tank || {}) }; b.tank[t.dataset.k] = t.dataset.k === 'n' ? +t.dataset.v : t.dataset.v; reB(); }
   else if (a === 'rpart') { commit(); const rs = roofRects(b); b.roof.parts = rs.map((_, i) => partOn(b, i)); b.roof.parts[+t.dataset.i] = t.checked; if (!b.roof.parts.some(Boolean)) b.roof.parts[0] = true; reB(); }
   else if (a === 'palign') { const p = st.props.find(q => q.id === sel.id); commit(); const r = alignProp(p, t.dataset.k); if (!r) toast(t.dataset.k === 'wall' ? '附近找不到牆面' : '附近找不到道路'); rebuildProp(p.id); changed({ right: true }); }
   else if (a === 'pset') { const p = st.props.find(q => q.id === sel.id); commit(); p[t.dataset.k] = t.dataset.v; if (isSlot(p) && autoAlign) alignProp(p, 'auto'); rebuildProp(p.id); changed({ right: true }); }
@@ -2449,8 +2635,10 @@ async function rightAct(a, t) {
     if (!list.length) toast('沒有需要調整的房子');
     else { commit(); list.forEach(([q, r]) => { applySquare(q, r); markSync(q.id, 'shape'); }); if (sel.wall != null) sel.wall = null; rebuildBuildings(); changed({ right: true }); toast(`已調整 ${list.length} 棟：${nA} 棟對齊道路${nS ? `、${nS} 棟只拉正` : ''}。離道路太遠、角度差太多或形狀特殊的沒有動。按 ⌘Z 可以全部復原`, { label: '知道了', fn: () => {} }); }
   }
-  else if (a === 'facade') { commit(); b.facade = { type: t.dataset.k }; reB(); }
-  else if (a === 'facadeAll') { const tp = b.facade?.type || 'none'; commit(); st.buildings.forEach(q => { q.facade = { type: tp }; }); rebuildBuildings(); changed({ right: true }); toast(`這個方案的 ${st.buildings.length} 棟都套用了「${FACADES[tp]}」，按 ⌘Z 可以復原`); }
+  else if (a === 'fset') { commit(); const v = t.dataset.v; b.facade = { ...normFacade(b), [t.dataset.k]: v === 'true' ? true : v === 'false' ? false : v }; delete b.facade.type; reB(); }
+  else if (a === 'fchk') { commit(); b.facade = { ...normFacade(b), [t.dataset.k]: t.checked }; delete b.facade.type; reB(); }
+  else if (a === 'facadeAll') { const F = { ...normFacade(b) }; delete F.type; commit(); st.buildings.forEach(q => { q.facade = { ...F }; }); rebuildBuildings(); changed({ right: true }); toast(`這個方案的 ${st.buildings.length} 棟都套用了「${facadeName(F)}」，按 ⌘Z 可以復原`); }
+  else if (a === 'facadeRand') { const seed = (Math.random() * 4294967296) >>> 0; commit(); st.buildings.forEach(q => { q.facade = randFacade(q, seed); if (Math.random() < 0.25 && (!q.roof || q.roof.type === 'flat')) q.tank = { n: Math.random() < 0.7 ? 1 : 2, style: Math.random() < 0.6 ? 'steel' : 'blue' }; }); rebuildBuildings(); changed({ right: true }); toast(`已幫 ${st.buildings.length} 棟隨機搭配窗型、陽台、植物、冷氣和雨遮，部分平頂加了水塔。不滿意可以再按一次換一組，或按 ⌘Z 復原`, { label: '知道了', fn: () => {} }); }
   else if (a === 'dupB' || a === 'pdup' || a === 'zdup' || a === 'rdup') duplicateSel();
   else if (a === 'delB' || a === 'pdel' || a === 'zdel' || a === 'rdel') deleteSel();
   else if (a === 'row') { const p = st.props.find(q => q.id === sel.id); startRow(p); }
